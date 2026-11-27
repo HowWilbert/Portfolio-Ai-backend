@@ -1,0 +1,72 @@
+# ---------- Virtual environments ----------
+venv/
+.venv/
+env/
+.env/
+ENV/
+
+# ---------- Secrets / environment variables ----------
+.env
+.env.*
+!.env.example
+
+# ---------- Python bytecode / cache ----------
+__pycache__/
+*.py[cod]
+*$py.class
+
+# ---------- Packaging / build ----------
+build/
+dist/
+*.egg-info/
+.eggs/
+*.egg
+pip-wheel-metadata/
+
+# ---------- Testing / coverage ----------
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+
+# ---------- Type checkers / linters ----------
+.mypy_cache/
+.ruff_cache/
+.pyre/
+.pytype/
+
+# ---------- Jupyter ----------
+.ipynb_checkpoints/
+
+# ---------- Logs ----------
+*.log
+logs/
+
+# ---------- AI / ML artifacts ----------
+# (uncomment the ones you want to keep out of the repo)
+# data/
+# models/
+# *.pkl
+# *.pt
+# *.pth
+# *.h5
+# *.onnx
+# *.safetensors
+mlruns/
+wandb/
+.cache/
+chroma_db/
+
+# ---------- Editors / IDE ----------
+.vscode/
+.idea/
+*.swp
+
+# ---------- OS files ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+outputs
+resumes_and_JD
