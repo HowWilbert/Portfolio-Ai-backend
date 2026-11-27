@@ -1,0 +1,43 @@
+# Architecture Decision Records (ADRs)
+
+An ADR records **one significant technical decision**: the context that forced
+it, what was decided, the alternatives considered, and the consequences we
+accept. ADRs explain *why* the system looks the way it does, long after the
+original discussion is forgotten.
+
+## Rules
+
+- One decision per file, numbered sequentially: `NNNN-short-title.md`.
+- ADRs are **not edited** once accepted. To change a decision, write a new ADR
+  that supersedes the old one, and set the old one's status to
+  `Superseded by ADR-NNNN`.
+- Write an ADR **before** a substantial change to the architecture, technology
+  stack, database design, API contract, RAG design or scoring methodology.
+
+## Index
+
+| ADR | Title | Status |
+|---|---|---|
+| [0001](0001-postgresql-with-pgvector.md) | PostgreSQL with pgvector as the single database | Accepted |
+| [0002](0002-synchronous-sqlalchemy-with-psycopg3.md) | Synchronous SQLAlchemy with the psycopg 3 driver | Accepted |
+
+## Template
+
+```markdown
+# ADR-NNNN: Title
+
+- **Status:** Proposed | Accepted | Superseded by ADR-NNNN
+- **Date:** YYYY-MM-DD
+
+## Context
+What problem or force requires a decision?
+
+## Decision
+What we decided.
+
+## Alternatives considered
+Other options and why they were not chosen.
+
+## Consequences
+What becomes easier, what becomes harder, and what we must watch for.
+```

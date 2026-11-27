@@ -1,0 +1,35 @@
+# Local development services for Portfolio AI.
+#
+# Start:   docker compose up -d
+# Stop:    docker compose down          (data is kept in the named volume)
+# Reset:   docker compose down -v       (DELETES all local database data)
+#
+# The credentials below are for LOCAL DEVELOPMENT ONLY. They are not secrets:
+# the port is bound to 127.0.0.1, so the database is unreachable from other
+# machines. Production credentials come from the hosting platform's environment.
+
+services:
+  db:
+    # PostgreSQL 18 with the pgvector extension pre-installed.
+    # Pinned to an exact pgvector version so every developer runs the same database.
+    image: pgvector/pgvector:0.8.7-pg18
+    container_name: portfolio-ai-db
+    environment:
+      POSTGRES_USER: portfolio_ai
+      POSTGRES_PASSWORD: portfolio_ai
+      POSTGRES_DB: portfolio_ai
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # PostgreSQL 18+ images store data under /var/lib/postgresql
+      # (older images used /var/lib/postgresql/data).
+      - portfolio_ai_pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U portfolio_ai -d portfolio_ai"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  portfolio_ai_pgdata:
