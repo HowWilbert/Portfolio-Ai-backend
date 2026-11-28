@@ -21,6 +21,8 @@ original discussion is forgotten.
 | [0001](0001-postgresql-with-pgvector.md) | PostgreSQL with pgvector as the single database | Accepted |
 | [0002](0002-synchronous-sqlalchemy-with-psycopg3.md) | Synchronous SQLAlchemy with the psycopg 3 driver | Accepted |
 | [0003](0003-schema-conventions.md) | Database schema conventions | Accepted |
+| [0004](0004-pypdfium2-for-pdf-extraction.md) | pypdfium2 instead of PyMuPDF for PDF text extraction | Accepted |
+| [0005](0005-interim-admin-api-key.md) | Interim admin authentication with a shared API key | Accepted (interim) |
 
 ## Template
 

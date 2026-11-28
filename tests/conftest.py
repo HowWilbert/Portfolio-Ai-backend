@@ -15,13 +15,17 @@ back afterwards, so tests cannot see or break each other's data. Tests that
 don't request a database fixture (e.g. pure unit tests) don't need Docker.
 """
 
+import io
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
+import docx
+import pypdf
 import pytest
 from alembic import command
 from alembic.config import Config
+from docx.document import Document as DocxDocument
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.engine import make_url
@@ -133,3 +137,103 @@ def client() -> Iterator[TestClient]:
     """
     with TestClient(create_app()) as test_client:
         yield test_client
+
+
+# ---------------------------------------------------------------------------
+# Configuration and document factories (Milestone 4)
+# ---------------------------------------------------------------------------
+TEST_ADMIN_KEY = "test-admin-key-0123456789abcdefghijkl"  # >= 32 characters
+
+
+@pytest.fixture
+def make_settings() -> Callable[..., Settings]:
+    """Build Settings that ignore the developer's .env file, so tests behave
+    the same on every machine. Pass keyword arguments to override fields."""
+
+    def _make(**overrides) -> Settings:
+        values = {
+            "database_url": "postgresql+psycopg://user:pass@localhost:5432/unused",
+            "admin_api_key": TEST_ADMIN_KEY,
+        }
+        values.update(overrides)
+        return Settings(_env_file=None, **values)
+
+    return _make
+
+
+def _build_pdf(page_texts: list[str]) -> bytes:
+    """A minimal, valid PDF with one page per string (lines split on "\\n").
+
+    An empty string produces a page with no text, like a scanned image.
+    Written by hand so tests need no PDF-writing library.
+    """
+    page_ids = [4 + 2 * i for i in range(len(page_texts))]
+    objects: dict[int, bytes] = {
+        1: b"<< /Type /Catalog /Pages 2 0 R >>",
+        2: (
+            f"<< /Type /Pages /Kids [{' '.join(f'{p} 0 R' for p in page_ids)}] "
+            f"/Count {len(page_texts)} >>"
+        ).encode(),
+        3: b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    }
+    for page_id, page_text in zip(page_ids, page_texts, strict=True):
+        operations = ["BT", "/F1 12 Tf", "14 TL", "72 720 Td"]
+        for line in page_text.split("\n") if page_text else []:
+            escaped = line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+            operations.append(f"({escaped}) Tj T*")
+        operations.append("ET")
+        stream = "\n".join(operations).encode("latin-1")
+        objects[page_id] = (
+            f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+            f"/Resources << /Font << /F1 3 0 R >> >> /Contents {page_id + 1} 0 R >>"
+        ).encode()
+        objects[page_id + 1] = (
+            b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream"
+        )
+
+    output = bytearray(b"%PDF-1.4\n")
+    offsets = {}
+    for object_id in sorted(objects):
+        offsets[object_id] = len(output)
+        output += f"{object_id} 0 obj\n".encode() + objects[object_id] + b"\nendobj\n"
+    xref_offset = len(output)
+    size = max(objects) + 1
+    output += f"xref\n0 {size}\n0000000000 65535 f \n".encode()
+    output += b"".join(f"{offsets[i]:010d} 00000 n \n".encode() for i in range(1, size))
+    output += (
+        f"trailer\n<< /Size {size} /Root 1 0 R >>\nstartxref\n{xref_offset}\n%%EOF\n"
+    ).encode()
+    return bytes(output)
+
+
+@pytest.fixture
+def make_pdf() -> Callable[[list[str]], bytes]:
+    return _build_pdf
+
+
+@pytest.fixture
+def make_encrypted_pdf() -> Callable[[], bytes]:
+    def _make() -> bytes:
+        writer = pypdf.PdfWriter(
+            clone_from=pypdf.PdfReader(io.BytesIO(_build_pdf(["Secret"])))
+        )
+        writer.encrypt(user_password="secret", algorithm="RC4-128")
+        buffer = io.BytesIO()
+        writer.write(buffer)
+        return buffer.getvalue()
+
+    return _make
+
+
+@pytest.fixture
+def make_docx() -> Callable[..., bytes]:
+    """Build a DOCX. ``build`` receives a python-docx Document to fill in."""
+
+    def _make(build: Callable[[DocxDocument], None]) -> bytes:
+        document = docx.Document()
+        build(document)
+        buffer = io.BytesIO()
+        document.save(buffer)
+        return buffer.getvalue()
+
+    return _make

@@ -12,6 +12,9 @@ dependencies = [
     "fastapi>=0.165.0",
     "psycopg[binary]>=3.3.9",
     "pydantic-settings>=2.16.3",
+    "pypdfium2>=5.15.2",
+    "python-docx>=1.2.0",
+    "python-multipart>=0.0.34",
     "sqlalchemy>=2.1.9",
     "uvicorn>=0.54.0",
 ]
@@ -23,6 +26,7 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "httpx2>=2.16.2",
+    "pypdf>=7.2.0",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]

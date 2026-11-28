@@ -25,6 +25,8 @@ uv sync
 
 # 2. Create your local environment file (required: holds DATABASE_URL)
 cp .env.example .env
+#    To use admin endpoints, set ADMIN_API_KEY in .env (32+ characters):
+#    python3 -c "import secrets; print(secrets.token_urlsafe(32))"
 
 # 3. Start PostgreSQL + pgvector in Docker (runs in the background)
 docker compose up -d
@@ -50,6 +52,26 @@ Then verify:
 |---|---|
 | http://127.0.0.1:8000/health | `{"status":"healthy","application":"Portfolio AI"}` |
 | http://127.0.0.1:8000/docs | Interactive Swagger API documentation |
+
+All endpoints, request/response shapes and error codes are documented in
+[docs/06-api/API_SPECIFICATION.md](docs/06-api/API_SPECIFICATION.md).
+
+### Try document text extraction
+
+Admin endpoints need the `X-Admin-API-Key` header (interim scheme, see
+[ADR-0005](docs/02-architecture/ADR/0005-interim-admin-api-key.md)). In Swagger,
+click **Authorize** and paste your `ADMIN_API_KEY`, then use
+`POST /api/v1/admin/documents/extract`. Or with curl:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/admin/documents/extract \
+  -H "X-Admin-API-Key: $(grep '^ADMIN_API_KEY=' .env | cut -d= -f2-)" \
+  -F "file=@data/private/your-resume.pdf"
+```
+
+Nothing is stored; the response shows the extracted text per page (PDF) or
+section (DOCX). How files are validated and processed:
+[docs/03-backend/DOCUMENT_INGESTION.md](docs/03-backend/DOCUMENT_INGESTION.md).
 
 ## Run tests and checks
 
@@ -127,14 +149,14 @@ src/portfolio_ai/
 ├── main.py          # Entry point: creates the FastAPI app, registers routers
 ├── api/             # HTTP routes (thin: validate input, call services, return output)
 │   └── v1/          # Versioned product API (e.g. /api/v1/chat)
-├── core/            # Cross-cutting concerns: configuration, (later) security, logging
+├── core/            # Config, errors & handlers, admin auth, body-size middleware
 ├── schemas/         # Pydantic models: shape of API requests and responses
 ├── services/        # Business logic and orchestration
 ├── repositories/    # Database queries and persistence (never commit)
 ├── models/          # SQLAlchemy models: shape of database tables
 ├── db/              # Engine & sessions (session.py), model base (base.py), seed command
 ├── ai/              # LLM, embeddings, retrieval and prompts
-├── ingestion/       # Document upload processing; parsers/ for PDF and DOCX
+├── ingestion/       # Upload validation, text normalisation; parsers/ for PDF and DOCX
 └── utils/           # Small shared helpers
 tests/
 ├── unit/            # Tests for individual functions in isolation
@@ -149,5 +171,6 @@ docker-compose.yml   # Local PostgreSQL + pgvector
 
 - Milestone 1 — project structure and FastAPI initialisation: complete.
 - Milestone 2 — PostgreSQL, pgvector, SQLAlchemy and Alembic: complete.
-- Milestone 3 — structured candidate profile: in review.
+- Milestone 3 — structured candidate profile: complete.
+- Milestone 4 — PDF and DOCX text extraction: in review.
 The milestone roadmap is described in the product handoff documentation.
