@@ -1,0 +1,129 @@
+{
+  "full_name": "Jordan Sample",
+  "headline": "Computer Science undergraduate interested in backend and data engineering",
+  "summary": "FICTIONAL SAMPLE PROFILE for development and testing. Not a real person. Final-year Computer Science student who has built Python APIs and data dashboards across personal, academic and internship projects.",
+  "email": "jordan.sample@example.com",
+  "phone": "+00 00000 00000",
+  "location": "Northfield",
+  "linkedin_url": "https://example.com/jordan-sample/linkedin",
+  "github_url": "https://example.com/jordan-sample/github",
+  "portfolio_url": "https://example.com/jordan-sample",
+
+  "skills": [
+    { "name": "Python", "category": "programming_language" },
+    { "name": "SQL", "category": "programming_language" },
+    { "name": "PostgreSQL", "category": "database" },
+    { "name": "FastAPI", "category": "framework" },
+    { "name": "pandas", "category": "library" },
+    { "name": "scikit-learn", "category": "library" },
+    { "name": "Machine Learning", "category": "ai_ml" },
+    { "name": "Power BI", "category": "tool" },
+    { "name": "Git", "category": "tool" },
+    { "name": "Docker", "category": "devops" },
+    { "name": "Leadership", "category": "soft_skill" }
+  ],
+
+  "education": [
+    {
+      "institution": "Northfield Institute of Technology",
+      "degree": "Bachelor of Technology",
+      "field_of_study": "Computer Science and Engineering",
+      "start_date": "2022-08-01",
+      "end_date": null,
+      "grade": 8.42,
+      "grade_scale": 10,
+      "grade_label": "CPI",
+      "description": "Ongoing. Relevant coursework: Data Structures, Database Systems, Machine Learning, Computer Networks."
+    },
+    {
+      "institution": "Northfield Senior Secondary School",
+      "degree": "Class XII",
+      "field_of_study": "Science (Physics, Chemistry, Mathematics)",
+      "start_date": "2020-04-01",
+      "end_date": "2022-03-01",
+      "grade": 91.2,
+      "grade_scale": 100,
+      "grade_label": "Percentage"
+    }
+  ],
+
+  "experiences": [
+    {
+      "ref": "acme-internship",
+      "experience_type": "internship",
+      "organization": "Acme Health Analytics",
+      "role": "Data Analyst Intern",
+      "location": "Remote",
+      "start_date": "2025-05-01",
+      "end_date": "2025-07-01",
+      "description": "Analysed hospital readmission data with SQL and Python and built reporting dashboards for the operations team.",
+      "skills": ["Python", "SQL", "Power BI"]
+    },
+    {
+      "experience_type": "leadership",
+      "organization": "Northfield Table Tennis Club",
+      "role": "Club Secretary",
+      "location": "Northfield",
+      "start_date": "2023-08-01",
+      "end_date": "2024-07-01",
+      "description": "Organised weekly practice sessions and two inter-college tournaments; managed a team of six volunteers.",
+      "skills": ["Leadership"]
+    }
+  ],
+
+  "projects": [
+    {
+      "title": "Network Intrusion Detection API",
+      "context": "personal",
+      "summary": "REST API that classifies network traffic records as normal or malicious.",
+      "description": "A FastAPI service wrapping a scikit-learn classifier trained on a public network-traffic dataset, with results stored in PostgreSQL and the service packaged with Docker.",
+      "contribution": "Sole developer: trained and evaluated the model, designed the API and database schema, and wrote the Docker setup.",
+      "domain": "network security",
+      "start_date": "2024-12-01",
+      "end_date": "2025-02-01",
+      "repository_url": "https://example.com/jordan-sample/github/nids-api",
+      "skills": ["Python", "FastAPI", "scikit-learn", "Machine Learning", "PostgreSQL", "Docker"]
+    },
+    {
+      "title": "Patient Readmission Dashboard",
+      "context": "internship",
+      "experience_ref": "acme-internship",
+      "summary": "Dashboard tracking 30-day readmission rates by department.",
+      "description": "SQL data model and Power BI dashboard used by the operations team to monitor readmission trends.",
+      "contribution": "Wrote the SQL transformations and built the dashboard; a senior analyst reviewed the metric definitions.",
+      "domain": "healthcare",
+      "start_date": "2025-06-01",
+      "end_date": "2025-07-01",
+      "skills": ["SQL", "Power BI", "Python"]
+    },
+    {
+      "title": "Campus Course Recommender",
+      "context": "academic",
+      "summary": "Course recommendation prototype for a semester project (team of four).",
+      "description": "Recommends elective courses from past enrolment data using collaborative filtering.",
+      "contribution": "Built the data-cleaning pipeline in pandas; teammates built the model and interface.",
+      "domain": "education",
+      "start_date": "2024-01-01",
+      "end_date": "2024-04-01",
+      "skills": ["Python", "pandas", "Machine Learning"]
+    }
+  ],
+
+  "certifications": [
+    {
+      "name": "Data Analysis Fundamentals (fictional)",
+      "issuer": "Example Learning Platform",
+      "issue_date": "2024-09-01",
+      "credential_url": "https://example.com/certificates/jordan-sample-data-analysis"
+    }
+  ],
+
+  "achievements": [
+    {
+      "title": "2nd place, Northfield Inter-College Hackathon",
+      "category": "competition",
+      "description": "Team of three; built a prototype for routing campus maintenance requests.",
+      "achieved_on": "2024-03-01"
+    }
+  ]
+}

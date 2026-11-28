@@ -1,8 +1,7 @@
 """Integration tests for the PostgreSQL + pgvector database layer.
 
-These tests need the local database running and migrated:
-    docker compose up -d
-    uv run alembic upgrade head
+These run against the isolated test database created in tests/conftest.py.
+They need the local database server running: `docker compose up -d`.
 """
 
 import pytest
@@ -19,15 +18,14 @@ def test_database_connection(db_session: Session) -> None:
     assert result == 1
 
 
-def test_database_is_migrated_to_latest_revision(db_session: Session) -> None:
-    """Fails with a clear message if `alembic upgrade head` was not run."""
-    head = ScriptDirectory.from_config(Config("alembic.ini")).get_current_head()
+def test_all_migrations_apply_cleanly(
+    db_session: Session, alembic_config: Config
+) -> None:
+    """The test database is migrated from scratch each run; it must reach head."""
+    head = ScriptDirectory.from_config(alembic_config).get_current_head()
     current = MigrationContext.configure(db_session.connection()).get_current_revision()
 
-    assert current == head, (
-        f"Database is at revision {current!r}, latest is {head!r}. "
-        "Run: uv run alembic upgrade head"
-    )
+    assert current == head
 
 
 def test_pgvector_extension_is_installed(db_session: Session) -> None:

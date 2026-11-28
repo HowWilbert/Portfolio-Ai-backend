@@ -26,8 +26,10 @@ config.set_main_option(
 )
 
 # Configure Python logging from the [loggers] sections of alembic.ini.
+# disable_existing_loggers=False keeps the application's own loggers working
+# when migrations run inside the same process (e.g. from the test suite).
 if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # The models' metadata: what the schema *should* look like.
 target_metadata = Base.metadata

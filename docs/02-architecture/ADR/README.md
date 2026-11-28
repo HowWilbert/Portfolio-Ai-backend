@@ -20,6 +20,7 @@ original discussion is forgotten.
 |---|---|---|
 | [0001](0001-postgresql-with-pgvector.md) | PostgreSQL with pgvector as the single database | Accepted |
 | [0002](0002-synchronous-sqlalchemy-with-psycopg3.md) | Synchronous SQLAlchemy with the psycopg 3 driver | Accepted |
+| [0003](0003-schema-conventions.md) | Database schema conventions | Accepted |
 
 ## Template
 
