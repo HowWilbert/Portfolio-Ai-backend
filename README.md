@@ -106,6 +106,20 @@ removes it. Uploading the same file twice returns `409`. See the
 [API specification](docs/06-api/API_SPECIFICATION.md#candidates-and-stored-documents-admin)
 and [ADR-0007](docs/02-architecture/ADR/0007-document-reingestion-strategy.md).
 
+### Search stored documents
+
+Ask a question and see which stored chunks retrieval would use as evidence:
+
+```bash
+curl -X POST "http://127.0.0.1:8000/api/v1/admin/candidates/<candidate-id>/search" \
+  -H "X-Admin-API-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{"query": "What MLOps tools has the candidate used?", "top_k": 3}'
+```
+
+Results are ranked by similarity (1 = identical meaning); an empty list means
+nothing relevant was found. See
+[RAG_ARCHITECTURE.md § Retrieval](docs/05-ai-engine/RAG_ARCHITECTURE.md#retrieval-milestone-7).
+
 ## Run tests and checks
 
 ```bash
@@ -113,12 +127,17 @@ uv run pytest              # run the whole test suite
 uv run pytest tests/unit   # unit tests only (no database needed)
 uv run ruff check .        # lint (find bugs and style problems)
 uv run ruff format .       # auto-format code
+
+# Opt-in: retrieval quality with real Voyage embeddings (network + API key)
+uv run pytest -m live -s
+# ...on a Voyage account with low rate limits, pace the requests:
+LIVE_EVAL_MIN_INTERVAL_SECONDS=21 uv run pytest -m live -s
 ```
 
 Integration tests need the database server running (`docker compose up -d`).
 They never touch your development data: each test run drops, recreates and
 fully migrates a separate `portfolio_ai_test` database, and every test is
-rolled back when it finishes.
+rolled back when it finishes. Live tests are excluded from normal runs.
 
 ## Database
 
@@ -188,12 +207,13 @@ src/portfolio_ai/
 ├── repositories/    # Database queries and persistence (never commit)
 ├── models/          # SQLAlchemy models: shape of database tables
 ├── db/              # Engine & sessions (session.py), model base (base.py), seed command
-├── ai/              # embeddings/ (Voyage + fake providers); later LLM, retrieval, prompts
+├── ai/              # embeddings/ (Voyage + fake), retrieval/; later llm/, prompts/
 ├── ingestion/       # Validation, normalisation, tokens, chunking; parsers/ for PDF, DOCX
 └── utils/           # Small shared helpers
 tests/
 ├── unit/            # Tests for individual functions in isolation
-└── integration/     # Tests across components (API, database)
+├── integration/     # Tests across components (API, database)
+└── live/            # Opt-in tests calling real external APIs (pytest -m live)
 alembic/             # Database migrations (versions/) and Alembic environment (env.py)
 data/                # Profile JSON: sample/ (fictional, committed), private/ (git-ignored)
 docs/                # PRD, architecture (incl. ADRs), API, database and operations docs
@@ -207,5 +227,6 @@ docker-compose.yml   # Local PostgreSQL + pgvector
 - Milestone 3 — structured candidate profile: complete.
 - Milestone 4 — PDF and DOCX text extraction: complete.
 - Milestone 5 — chunking and embedding generation: complete.
-- Milestone 6 — storing chunks and embeddings in PostgreSQL: in review.
+- Milestone 6 — storing chunks and embeddings in PostgreSQL: complete.
+- Milestone 7 — retrieval function: in review.
 The milestone roadmap is described in the product handoff documentation.

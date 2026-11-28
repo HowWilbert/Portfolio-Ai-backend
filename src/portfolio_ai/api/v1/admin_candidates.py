@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, File, Form, UploadFile, status
 from sqlalchemy.orm import Session
 
 from portfolio_ai.ai.embeddings import get_embedding_provider
+from portfolio_ai.ai.retrieval import retrieve_chunks
 from portfolio_ai.api.v1.uploads import read_upload
 from portfolio_ai.core.config import Settings, get_settings
 from portfolio_ai.core.security import require_admin
@@ -15,6 +16,7 @@ from portfolio_ai.models.enums import DocumentType
 from portfolio_ai.repositories import documents as repo
 from portfolio_ai.schemas.documents import CandidateSummary, DocumentRead
 from portfolio_ai.schemas.errors import ErrorResponse
+from portfolio_ai.schemas.retrieval import SearchRequest, SearchResponse
 from portfolio_ai.services.document_ingestion import (
     CandidateNotFoundError,
     ingest_document,
@@ -96,3 +98,43 @@ def list_candidate_documents(
         DocumentRead.model_validate(d)
         for d in repo.list_documents(session, candidate_id)
     ]
+
+
+@router.post(
+    "/{candidate_id}/search",
+    response_model=SearchResponse,
+    summary="Semantic search over a candidate's stored documents",
+    responses={
+        401: _error("Missing or invalid X-Admin-API-Key"),
+        404: _error("Candidate not found"),
+        422: _error("Invalid request"),
+        502: _error("Embedding provider failed"),
+        503: _error("Admin API disabled, or embeddings not configured"),
+    },
+)
+def search_candidate_documents(
+    candidate_id: uuid.UUID,
+    request: SearchRequest,
+    session: SessionDep,
+    settings: SettingsDep,
+) -> SearchResponse:
+    """Return the stored chunks most relevant to a question, best first, with
+    their similarity scores and sources. An empty list means nothing reached
+    the similarity threshold. Useful for checking retrieval before the chat
+    endpoint exists (Milestone 9)."""
+    if repo.get_candidate(session, candidate_id) is None:
+        raise CandidateNotFoundError()
+    result = retrieve_chunks(
+        session,
+        candidate_id=candidate_id,
+        query=request.query,
+        provider=get_embedding_provider(settings),
+        top_k=request.top_k or settings.retrieval_top_k,
+        min_similarity=(
+            request.min_similarity
+            if request.min_similarity is not None
+            else settings.retrieval_min_similarity
+        ),
+        document_types=request.document_types,
+    )
+    return SearchResponse.model_validate(result)

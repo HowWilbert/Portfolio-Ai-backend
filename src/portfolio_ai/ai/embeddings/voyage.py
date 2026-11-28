@@ -70,6 +70,9 @@ class VoyageEmbeddingProvider:
     def embed_query(self, text: str) -> list[float]:
         return self._embed([text], input_type="query")[0]
 
+    def embed_queries(self, texts: Sequence[str]) -> list[list[float]]:
+        return self._embed(list(texts), input_type="query")
+
     def _embed(
         self, texts: list[str], input_type: Literal["document", "query"]
     ) -> list[list[float]]:

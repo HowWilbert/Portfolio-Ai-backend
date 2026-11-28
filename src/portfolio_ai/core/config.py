@@ -75,6 +75,13 @@ class Settings(BaseSettings):
     embedding_timeout_seconds: float = Field(default=30.0, gt=0)
     embedding_max_retries: int = Field(default=4, ge=0)
 
+    # ---------- Retrieval (see docs/05-ai-engine/RAG_ARCHITECTURE.md) ----------
+    # How many chunks to return at most.
+    retrieval_top_k: int = Field(default=5, ge=1, le=20)
+    # Minimum cosine similarity (0-1) for a chunk to count as relevant.
+    # Model-specific: calibrated for voyage-4 by the retrieval evaluation.
+    retrieval_min_similarity: float = Field(default=0.30, ge=0.0, le=1.0)
+
     @model_validator(mode="after")
     def _check_chunk_overlap(self) -> Self:
         if self.chunk_overlap_tokens >= self.chunk_max_tokens:

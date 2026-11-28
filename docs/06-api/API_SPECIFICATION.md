@@ -275,3 +275,42 @@ document of the same candidate.
 Delete a document and all its chunks.
 
 **204:** no body. **Errors:** 401, 404 `document_not_found`.
+
+### `POST /api/v1/admin/candidates/{candidate_id}/search`
+
+Semantic search over a candidate's stored documents. Returns the most
+relevant chunks, best first. An empty `chunks` list means nothing reached the
+similarity threshold ("nothing relevant found"). Details:
+[RAG_ARCHITECTURE.md § Retrieval](../05-ai-engine/RAG_ARCHITECTURE.md#retrieval-milestone-7).
+
+**Request:** `application/json`
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `query` | string | ✓ | 1–1000 characters |
+| `top_k` | integer | | 1–20; default `RETRIEVAL_TOP_K` (5) |
+| `min_similarity` | number | | 0–1; default `RETRIEVAL_MIN_SIMILARITY` |
+| `document_types` | string[] | | Only search these document types |
+
+Unknown fields are rejected.
+
+**200 response**
+
+| Field | Type | Description |
+|---|---|---|
+| `query` | string | The (trimmed) query |
+| `top_k`, `min_similarity` | number | Values actually used |
+| `embedding_model` | string | Model used for the query and the searched chunks |
+| `chunks` | array | `{chunk_id, chunk_index, text, similarity, page_number, heading, document_id, document_title, document_type, file_name}` |
+
+`similarity` is `1 − cosine distance` (higher is more relevant).
+
+```bash
+curl -X POST "http://127.0.0.1:8000/api/v1/admin/candidates/$CANDIDATE_ID/search" \
+  -H "X-Admin-API-Key: $ADMIN_API_KEY" -H "Content-Type: application/json" \
+  -d '{"query": "What MLOps tools has the candidate used?", "top_k": 3}'
+```
+
+**Errors:** 401, 404 `candidate_not_found`, 422 `validation_error`,
+502 `embedding_provider_error`, 503 (`admin_api_disabled`,
+`embedding_not_configured`).

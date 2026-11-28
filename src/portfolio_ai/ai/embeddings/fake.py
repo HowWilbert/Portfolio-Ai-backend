@@ -30,6 +30,9 @@ class FakeEmbeddingProvider:
     def embed_query(self, text: str) -> list[float]:
         return self._embed(text)
 
+    def embed_queries(self, texts: Sequence[str]) -> list[list[float]]:
+        return [self._embed(text) for text in texts]
+
     def _embed(self, text: str) -> list[float]:
         vector = [0.0] * self.dimensions
         for word in _WORD.findall(text.lower()):

@@ -10,8 +10,8 @@ next steps.
 | Text extraction | Implemented | 4 — see [DOCUMENT_INGESTION.md](../03-backend/DOCUMENT_INGESTION.md) |
 | Chunking | Implemented | 5 |
 | Embedding generation | Implemented | 5 |
-| **Storing chunks and vectors (pgvector)** | **Implemented** | **6** |
-| Retrieval (similarity search) | Planned | 7 |
+| Storing chunks and vectors (pgvector) | Implemented | 6 |
+| **Retrieval (similarity search)** | **Implemented** | **7** |
 | Grounded answer generation (LLM) | Planned | 8 |
 
 ## Pipeline so far
@@ -161,12 +161,67 @@ phishing or security projects?" put the Network Security chunk first
 (distance 0.494 vs 0.673 next); "experience with healthcare data?" put the
 Docstribe/healthcare chunk first (0.478 vs 0.717).
 
-## Next (Milestone 7)
+## Retrieval (Milestone 7)
 
-- A retrieval service: embed the question (`input_type="query"`), return the
-  top-K chunks with text, document and page/heading, filtered by candidate
-  and embedding model, with a similarity threshold.
-- Testable without an LLM.
+Code: `ai/retrieval/retriever.py` (`retrieve_chunks`). Independent of the LLM:
+it returns evidence and can be tested and evaluated on its own.
+
+```
+question ──► embed_query (input_type="query")
+         ──► SELECT chunk + document fields, 1 - (embedding <=> :q) AS similarity
+             WHERE candidate_id = :candidate AND embedding_model = :model
+               [AND document_type IN (...)]
+             ORDER BY embedding <=> :q LIMIT :top_k
+         ──► drop chunks with similarity < min_similarity
+         ──► RetrievedChunk(text, similarity, page/heading, document id/title/type/file)
+```
+
+| Concern | Behaviour |
+|---|---|
+| Score | `similarity = 1 − cosine distance`; higher is more relevant |
+| top-K | `RETRIEVAL_TOP_K` (default 5, max 20) |
+| Threshold | `RETRIEVAL_MIN_SIMILARITY` — a noise floor, see below |
+| Filters | Candidate (always), current embedding model and dimensions (always; ADR-0006), document types (optional) |
+| Filtered HNSW search | `SET LOCAL hnsw.iterative_scan = strict_order`: the index keeps searching until enough rows pass the filters, in exact distance order. Without it, an approximate index search can return fewer than K rows once many candidates share the table. |
+| Empty result | Means "nothing relevant found" — the basis for acknowledging missing information |
+
+**Evaluation** (opt-in, real Voyage): `uv run pytest -m live -s` ingests the
+fictional sample documents (`data/sample/documents/`) into the test database
+and runs `data/sample/retrieval_eval.json` (14 answerable, 5 unanswerable
+questions). On accounts with low Voyage rate limits, set
+`LIVE_EVAL_MIN_INTERVAL_SECONDS=21` to pace requests (4 API requests total:
+3 documents + all questions in one batch via `embed_queries`).
+
+Results with voyage-4:
+
+| Metric | Value |
+|---|---|
+| Hit rate @1 / @3 / @5 | 0.93 / 1.00 / 1.00 |
+| MRR@5 | 0.96 |
+| Best relevant similarity (answerable) | min 0.317, mean 0.514 |
+| Best similarity (unanswerable) | max 0.452, mean 0.347 |
+
+**Interpretation:** ranking is excellent, but scores of answerable and
+unanswerable questions overlap — similarity measures topical closeness, not
+whether a passage contains the answer ("Kubernetes?" is close to Docker
+deployment text). So the threshold is a **noise floor** that must never drop
+real evidence; deciding whether retrieved passages actually answer the
+question is the LLM's job in Milestone 8
+([ADR-0008](../02-architecture/ADR/0008-retrieval-top-k-and-similarity-threshold.md)).
+Exact-term questions (NSL-KDD, MLflow) rank first, so keyword/hybrid search
+isn't needed yet.
+
+**Structured facts:** short factual questions ("current CPI?") score lowest
+against dense document chunks. The structured profile (Milestone 3 tables)
+is not embedded; Milestone 8 should give it to the LLM directly.
+
+**Admin search endpoint:** `POST /api/v1/admin/candidates/{id}/search` — see
+[API_SPECIFICATION.md](../06-api/API_SPECIFICATION.md).
+
+## Next (Milestone 8)
+
+- Connect an LLM: question + structured profile + retrieved chunks → grounded
+  answer with evidence references; explicit handling of "not in the profile".
 
 ## Known limitations
 

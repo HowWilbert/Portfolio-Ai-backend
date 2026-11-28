@@ -1,0 +1,79 @@
+{
+  "description": "Retrieval evaluation set for the fictional Jordan Sample documents in data/sample/documents/. A retrieved chunk is relevant if it comes from one of the listed documents and contains the evidence phrase (case-insensitive). Unanswerable questions have no relevant evidence and should return nothing above the similarity threshold.",
+  "documents": [
+    { "file": "jordan_sample_resume.md", "document_type": "resume" },
+    { "file": "nids_project_report.md", "document_type": "project_report" },
+    { "file": "readmission_dashboard_report.md", "document_type": "project_report" }
+  ],
+  "answerable": [
+    {
+      "question": "What dataset was the intrusion detection model trained on?",
+      "evidence": [{ "document": "nids_project_report", "contains": "NSL-KDD dataset" }]
+    },
+    {
+      "question": "How did the candidate deal with class imbalance?",
+      "evidence": [{ "document": "nids_project_report", "contains": "class weights" }]
+    },
+    {
+      "question": "How was the intrusion detection API packaged and deployed?",
+      "evidence": [{ "document": "nids_project_report", "contains": "Docker image" }]
+    },
+    {
+      "question": "What F1-score did the intrusion detection model achieve?",
+      "evidence": [{ "document": "nids_project_report", "contains": "F1-score of 0.81" }]
+    },
+    {
+      "question": "Has the candidate used MLflow for experiment tracking?",
+      "evidence": [{ "document": "nids_project_report", "contains": "MLflow" }]
+    },
+    {
+      "question": "What are the limitations of the intrusion detection project?",
+      "evidence": [{ "document": "nids_project_report", "contains": "old dataset" }]
+    },
+    {
+      "question": "Was the intrusion detection project deployed to a cloud provider?",
+      "evidence": [{ "document": "nids_project_report", "contains": "never deployed to a cloud" }]
+    },
+    {
+      "question": "Has the candidate worked with healthcare data?",
+      "evidence": [
+        { "document": "readmission_dashboard_report", "contains": "hospital" },
+        { "document": "jordan_sample_resume", "contains": "hospital readmission" }
+      ]
+    },
+    {
+      "question": "What did the candidate personally contribute to the readmission dashboard?",
+      "evidence": [{ "document": "readmission_dashboard_report", "contains": "I wrote the SQL transformations" }]
+    },
+    {
+      "question": "Which advanced SQL techniques has the candidate used?",
+      "evidence": [{ "document": "readmission_dashboard_report", "contains": "window functions" }]
+    },
+    {
+      "question": "What is the candidate's current CPI?",
+      "evidence": [{ "document": "jordan_sample_resume", "contains": "8.42" }]
+    },
+    {
+      "question": "What leadership experience does the candidate have?",
+      "evidence": [{ "document": "jordan_sample_resume", "contains": "Club Secretary" }]
+    },
+    {
+      "question": "Has the candidate taken part in any hackathons?",
+      "evidence": [{ "document": "jordan_sample_resume", "contains": "Hackathon" }]
+    },
+    {
+      "question": "Which web framework has the candidate used to build REST APIs?",
+      "evidence": [
+        { "document": "nids_project_report", "contains": "FastAPI" },
+        { "document": "jordan_sample_resume", "contains": "FastAPI" }
+      ]
+    }
+  ],
+  "unanswerable": [
+    "Does the candidate have experience with Kubernetes?",
+    "Has the candidate built iOS apps in Swift?",
+    "What blockchain or smart contract projects has the candidate worked on?",
+    "Has the candidate published any research papers?",
+    "Does the candidate speak Japanese?"
+  ]
+}

@@ -191,3 +191,71 @@ def test_dimension_mismatch_is_reported(
         503,
         "embedding_configuration_error",
     )
+
+
+# ---------- semantic search (Milestone 7) ----------
+def _search(api: TestClient, candidate_id, **body) -> object:
+    return api.post(
+        f"/api/v1/admin/candidates/{candidate_id}/search", headers=AUTH, json=body
+    )
+
+
+@pytest.fixture
+def searchable(api: TestClient, candidate: Candidate, make_pdf: Callable) -> Candidate:
+    pages = [
+        "Built a phishing detection API with FastAPI and MLflow.",
+        "Organised table tennis tournaments as club secretary.",
+    ]
+    _upload(api, candidate.id, make_pdf(pages), document_type="resume")
+    return candidate
+
+
+def test_search_returns_best_match_first(api: TestClient, searchable) -> None:
+    response = _search(api, searchable.id, query="phishing detection API")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["query"] == "phishing detection API"
+    assert body["top_k"] == 5  # default from settings
+    assert body["embedding_model"] == "fake-hashing"
+    top = body["chunks"][0]
+    assert "phishing" in top["text"]
+    assert top["page_number"] == 1
+    assert top["document_type"] == "resume"
+
+
+def test_search_threshold_can_return_nothing(api: TestClient, searchable) -> None:
+    response = _search(api, searchable.id, query="phishing", min_similarity=0.99)
+
+    assert response.status_code == 200
+    assert response.json()["chunks"] == []
+
+
+def test_search_document_type_filter(api: TestClient, searchable) -> None:
+    response = _search(
+        api, searchable.id, query="phishing", document_types=["certificate"]
+    )
+
+    assert response.json()["chunks"] == []
+
+
+def test_search_unknown_candidate(api: TestClient) -> None:
+    response = _search(api, uuid.uuid4(), query="anything")
+
+    assert (response.status_code, _error_code(response)) == (404, "candidate_not_found")
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"query": ""},
+        {"query": "   "},
+        {"query": "x", "top_k": 21},
+        {"query": "x", "min_similarity": 2},
+        {"query": "x", "unexpected": True},
+    ],
+)
+def test_search_invalid_requests(api: TestClient, searchable, body: dict) -> None:
+    response = _search(api, searchable.id, **body)
+
+    assert (response.status_code, _error_code(response)) == (422, "validation_error")

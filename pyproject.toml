@@ -36,7 +36,10 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = ["--import-mode=importlib"]
+# Live tests call real external APIs (cost, network, API keys); they are
+# excluded by default and run explicitly with:  uv run pytest -m live -s
+addopts = ["--import-mode=importlib", "-m", "not live"]
+markers = ["live: calls real external APIs; opt-in with `pytest -m live`"]
 
 [tool.ruff]
 line-length = 88

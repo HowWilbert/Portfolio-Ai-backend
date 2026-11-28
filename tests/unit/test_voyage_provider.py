@@ -213,3 +213,14 @@ def test_missing_vectors_are_rejected() -> None:
 
     with pytest.raises(EmbeddingProviderError, match="1 vectors for 2 texts"):
         _provider(recorder).embed_documents(["a", "b"])
+
+
+def test_many_queries_are_embedded_in_one_request() -> None:
+    recorder = Recorder([_echo_ok])
+
+    vectors = _provider(recorder).embed_queries(["q1", "q2", "q3"])
+
+    assert len(vectors) == 3
+    assert len(recorder.requests) == 1
+    assert recorder.payload()["input_type"] == "query"
+    assert recorder.payload()["input"] == ["q1", "q2", "q3"]

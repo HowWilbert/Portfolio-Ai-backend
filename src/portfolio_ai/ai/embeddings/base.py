@@ -30,6 +30,11 @@ class EmbeddingProvider(Protocol):
         """
         ...
 
+    def embed_queries(self, texts: Sequence[str]) -> list[list[float]]:
+        """Embed many queries in as few API requests as possible (e.g. an
+        evaluation set), instead of one request per query."""
+        ...
+
 
 def validate_embeddings(
     vectors: list[list[float]], expected_count: int, dimensions: int
