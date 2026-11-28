@@ -8,8 +8,11 @@ It connects Alembic to:
 """
 
 from logging.config import fileConfig
+from typing import Any
 
 from alembic import context
+from alembic.autogenerate.api import AutogenContext
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import engine_from_config, pool
 
 import portfolio_ai.models  # noqa: F401  (registers all models on Base.metadata)
@@ -35,6 +38,19 @@ if config.config_file_name is not None:
 target_metadata = Base.metadata
 
 
+def render_item(type_: str, obj: Any, autogen_context: AutogenContext) -> str | bool:
+    """Render pgvector columns as ``Vector(N)`` with the import added.
+
+    By default Alembic would write ``pgvector.sqlalchemy.vector.VECTOR(dim=N)``
+    without importing pgvector, producing a migration that crashes.
+    Returning False means "use Alembic's default rendering".
+    """
+    if type_ == "type" and isinstance(obj, Vector):
+        autogen_context.imports.add("from pgvector.sqlalchemy import Vector")
+        return f"Vector({obj.dim})"
+    return False
+
+
 def run_migrations_offline() -> None:
     """Generate migration SQL as text without connecting to a database.
 
@@ -43,6 +59,7 @@ def run_migrations_offline() -> None:
     context.configure(
         url=config.get_main_option("sqlalchemy.url"),
         target_metadata=target_metadata,
+        render_item=render_item,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
     )
@@ -61,7 +78,11 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata)
+        context.configure(
+            connection=connection,
+            target_metadata=target_metadata,
+            render_item=render_item,
+        )
 
         with context.begin_transaction():
             context.run_migrations()

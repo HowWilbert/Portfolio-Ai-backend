@@ -14,6 +14,7 @@ from portfolio_ai.models.mixins import TimestampMixin, UUIDPrimaryKeyMixin
 if TYPE_CHECKING:
     from portfolio_ai.models.achievement import Achievement
     from portfolio_ai.models.certification import Certification
+    from portfolio_ai.models.document import Document
     from portfolio_ai.models.education import Education
     from portfolio_ai.models.experience import Experience
     from portfolio_ai.models.project import Project
@@ -77,6 +78,14 @@ class Candidate(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     # Many-to-many through the candidate_skills link table.
     skills: Mapped[list["Skill"]] = relationship(
         secondary=candidate_skills, order_by="Skill.name"
+    )
+
+    # Ingested documents (Milestone 6). Deleting a candidate deletes them.
+    documents: Mapped[list["Document"]] = relationship(
+        back_populates="candidate",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="Document.created_at",
     )
 
     def __repr__(self) -> str:

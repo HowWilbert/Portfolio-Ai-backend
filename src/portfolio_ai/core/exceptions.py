@@ -36,3 +36,15 @@ class InvalidAdminKeyError(AppError):
     status_code = 401
     code = "invalid_admin_key"
     default_message = "A valid X-Admin-API-Key header is required."
+
+
+class NotFoundError(AppError):
+    status_code = 404
+    code = "not_found"
+    default_message = "The requested resource was not found."
+
+
+class ConflictError(AppError):
+    status_code = 409
+    code = "conflict"
+    default_message = "The request conflicts with existing data."

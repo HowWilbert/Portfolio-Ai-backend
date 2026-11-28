@@ -21,3 +21,18 @@ class EmbeddingProviderError(AppError):
     status_code = 502
     code = "embedding_provider_error"
     default_message = "The embedding provider failed. Please try again later."
+
+
+class EmbeddingDimensionMismatchError(AppError):
+    """EMBEDDING_DIMENSIONS doesn't match the database's vector column size.
+
+    Raised before any work is done, so a misconfiguration never results in a
+    half-finished ingestion or vectors that can't be stored.
+    """
+
+    status_code = 503
+    code = "embedding_configuration_error"
+    default_message = (
+        "The embedding configuration does not match the database. "
+        "Check EMBEDDING_DIMENSIONS."
+    )

@@ -206,7 +206,9 @@ def test_unknown_route_uses_standard_error_format(api: TestClient) -> None:
 
 
 def test_wrong_method_uses_standard_error_format(api: TestClient) -> None:
-    _assert_error(api.get(URL, headers=AUTH), 405, "method_not_allowed")
+    # (GET .../documents/extract now matches GET .../documents/{document_id}
+    # and fails UUID validation, so /health is used for a pure 405.)
+    _assert_error(api.post("/health"), 405, "method_not_allowed")
 
 
 def test_openapi_documents_admin_key_security(api: TestClient) -> None:

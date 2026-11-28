@@ -13,6 +13,7 @@ from portfolio_ai.models.associations import (
 )
 from portfolio_ai.models.candidate import Candidate
 from portfolio_ai.models.certification import Certification
+from portfolio_ai.models.document import Document, DocumentChunk
 from portfolio_ai.models.education import Education
 from portfolio_ai.models.experience import Experience
 from portfolio_ai.models.project import Project
@@ -22,6 +23,8 @@ __all__ = [
     "Achievement",
     "Candidate",
     "Certification",
+    "Document",
+    "DocumentChunk",
     "Education",
     "Experience",
     "Project",

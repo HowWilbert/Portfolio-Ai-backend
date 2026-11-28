@@ -8,9 +8,9 @@ next steps.
 | Stage | Status | Milestone |
 |---|---|---|
 | Text extraction | Implemented | 4 — see [DOCUMENT_INGESTION.md](../03-backend/DOCUMENT_INGESTION.md) |
-| **Chunking** | **Implemented** | **5** |
-| **Embedding generation** | **Implemented** | **5** |
-| Storing chunks and vectors (pgvector) | Planned | 6 |
+| Chunking | Implemented | 5 |
+| Embedding generation | Implemented | 5 |
+| **Storing chunks and vectors (pgvector)** | **Implemented** | **6** |
 | Retrieval (similarity search) | Planned | 7 |
 | Grounded answer generation (LLM) | Planned | 8 |
 
@@ -25,7 +25,9 @@ PDF / DOCX ──► extract (M4) ──► ExtractedDocument: segments with pag
 
 Code: `ingestion/tokens.py`, `ingestion/chunking.py`,
 `ai/embeddings/` (provider interface and implementations),
-`services/document_processing.py` (orchestration).
+`services/document_processing.py` (chunk + embed),
+`services/document_ingestion.py` (the full pipeline including storage),
+`models/document.py`, `repositories/documents.py`.
 
 ## Tokens
 
@@ -113,13 +115,58 @@ distance is independent of vector length, so retrieval is correct either way.
 `?embed=true` also embeds them and returns the first 8 values of each vector.
 Nothing is stored. See [API_SPECIFICATION.md](../06-api/API_SPECIFICATION.md).
 
-## Next (Milestone 6)
+## Storage (Milestone 6)
 
-- `documents` and `document_chunks` tables; `embedding vector(1024)` column.
-- Re-ingesting a document replaces its chunks in one transaction (no stale
-  evidence).
-- A vector index (HNSW, cosine) — pgvector's HNSW index supports up to 2,000
-  dimensions, which 1,024 fits.
+```
+candidates ──1:N──► documents ──1:N──► document_chunks
+                    (metadata,          (text, page/heading,
+                     sha256, model)      embedding vector(1024))
+```
+
+Each chunk stores its **text and location next to its vector**: retrieval
+finds chunks by vector, and the text and location are the citable evidence.
+Table details: [DATA_DICTIONARY.md](../04-database/DATA_DICTIONARY.md).
+
+**Ingestion order** (`services/document_ingestion.py`):
+
+1. Cheap checks: the candidate exists; the file (by SHA-256) isn't already
+   stored for this candidate (`409 document_already_exists`).
+2. End the read transaction.
+3. Extract → chunk → embed — slow, includes the Voyage API call, **no
+   transaction open**.
+4. One short transaction writes the document and all chunks.
+
+Anything failing before the commit stores nothing.
+
+**Re-ingestion** (`PUT /api/v1/admin/documents/{id}`): same steps, then in one
+transaction delete the old chunks, update the document, insert the new ones.
+Searches see the whole old version or the whole new one — never stale or
+partial evidence ([ADR-0007](../02-architecture/ADR/0007-document-reingestion-strategy.md)).
+
+**Vector index:** HNSW with `vector_cosine_ops` on `document_chunks.embedding`
+(pgvector's HNSW supports up to 2,000 dimensions; we use 1,024). HNSW is
+*approximate*: much faster on large tables, but it can occasionally miss a
+close match. At our size PostgreSQL usually scans all rows exactly instead.
+
+**Configuration guard:** the column is fixed at 1,024 dimensions. Ingestion
+refuses to start (`503 embedding_configuration_error`) if the provider's
+dimension differs, before any work or API call.
+
+**Precision:** pgvector stores 32-bit floats, so stored values match the
+provider's output to about 7 significant digits.
+
+**Verified with real data:** the candidate's resume (3 chunks, voyage-4).
+Ranking stored chunks by cosine distance to "Has the candidate worked on
+phishing or security projects?" put the Network Security chunk first
+(distance 0.494 vs 0.673 next); "experience with healthcare data?" put the
+Docstribe/healthcare chunk first (0.478 vs 0.717).
+
+## Next (Milestone 7)
+
+- A retrieval service: embed the question (`input_type="query"`), return the
+  top-K chunks with text, document and page/heading, filtered by candidate
+  and embedding model, with a similarity threshold.
+- Testable without an LLM.
 
 ## Known limitations
 

@@ -41,7 +41,10 @@ Stack traces and internal details are never returned; they are logged server-sid
 |---|---|---|
 | 401 | `invalid_admin_key` | Missing or wrong `X-Admin-API-Key` |
 | 404 | `not_found` | Unknown route |
+| 404 | `candidate_not_found` | No candidate with that id |
+| 404 | `document_not_found` | No document with that id |
 | 405 | `method_not_allowed` | Wrong HTTP method for the route |
+| 409 | `document_already_exists` | This exact file (same SHA-256) is already stored for the candidate |
 | 413 | `file_too_large` | Upload larger than `MAX_UPLOAD_SIZE_MB` |
 | 415 | `unsupported_file_type` | Not PDF/DOCX, legacy `.doc`, or contents don't match the extension |
 | 422 | `validation_error` | Request is malformed (e.g. missing field) — see `details` |
@@ -53,6 +56,7 @@ Stack traces and internal details are never returned; they are logged server-sid
 | 502 | `embedding_provider_error` | The embedding service failed or returned invalid data (after retries) |
 | 503 | `admin_api_disabled` | No `ADMIN_API_KEY` configured on the server |
 | 503 | `embedding_not_configured` | Embedding requested but the provider has no API key |
+| 503 | `embedding_configuration_error` | `EMBEDDING_DIMENSIONS` doesn't match the database's vector column |
 
 ---
 
@@ -171,3 +175,103 @@ curl -X POST http://127.0.0.1:8000/api/v1/admin/documents/extract \
   -H "X-Admin-API-Key: $ADMIN_API_KEY" \
   -F "file=@data/private/resume.pdf"
 ```
+
+---
+
+## Candidates and stored documents (admin)
+
+All endpoints below require `X-Admin-API-Key`. Ingestion details:
+[RAG_ARCHITECTURE.md § Storage](../05-ai-engine/RAG_ARCHITECTURE.md#storage-milestone-6).
+
+### Document object
+
+Returned by create, list and replace:
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | UUID | |
+| `candidate_id` | UUID | |
+| `title` | string | Display name (defaults to the file name) |
+| `file_name` | string | |
+| `file_type` | `"pdf"` \| `"docx"` | |
+| `document_type` | `"resume"` \| `"project_report"` \| `"certificate"` \| `"transcript"` \| `"other"` | |
+| `size_bytes` | integer | |
+| `page_count` | integer \| null | PDF only |
+| `character_count` | integer | |
+| `chunk_count` | integer | Number of stored chunks |
+| `sha256` | string | SHA-256 of the file's bytes |
+| `embedding_model` | string | e.g. `voyage-4` |
+| `embedding_dimensions` | integer | e.g. 1024 |
+| `created_at`, `updated_at` | datetime | ISO 8601 |
+
+### `GET /api/v1/admin/candidates`
+
+List candidates, to find the id to upload documents for.
+
+**200:** `[{"id": "<uuid>", "full_name": "Jordan Sample"}]`
+
+### `POST /api/v1/admin/candidates/{candidate_id}/documents`
+
+Ingest a document: extract, chunk, embed and **store** it. Nothing is stored
+if any step fails.
+
+**Request:** `multipart/form-data`
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `file` | file | ✓ | `.pdf` or `.docx`, at most `MAX_UPLOAD_SIZE_MB` |
+| `document_type` | string | | One of the document types; default `other` |
+| `title` | string | | Max 300 characters; default: the file name |
+
+**201:** the Document object.
+
+**Errors:** 401, 404 `candidate_not_found`, 409 `document_already_exists`,
+413, 415, 422 (`validation_error` incl. unknown `document_type`, plus the
+extraction errors), 502 `embedding_provider_error`, 503
+(`admin_api_disabled`, `embedding_not_configured`,
+`embedding_configuration_error`).
+
+```bash
+curl -X POST "http://127.0.0.1:8000/api/v1/admin/candidates/$CANDIDATE_ID/documents" \
+  -H "X-Admin-API-Key: $ADMIN_API_KEY" \
+  -F "file=@data/private/resume.pdf" -F "document_type=resume" -F "title=Resume"
+```
+
+### `GET /api/v1/admin/candidates/{candidate_id}/documents`
+
+List a candidate's documents, oldest first.
+
+**200:** array of Document objects. **Errors:** 401, 404 `candidate_not_found`.
+
+### `GET /api/v1/admin/documents/{document_id}`
+
+A document with its chunks. Vectors are not returned.
+
+**200:** the Document object plus:
+
+| Field | Type | Description |
+|---|---|---|
+| `chunks` | array | `{id, chunk_index, text, token_count, page_number, heading}`, in order |
+
+**Errors:** 401, 404 `document_not_found`, 422 `validation_error` (id is not a UUID).
+
+### `PUT /api/v1/admin/documents/{document_id}`
+
+Replace a document's file and re-ingest it. Old chunks are replaced by new
+ones in a single transaction ([ADR-0007](../02-architecture/ADR/0007-document-reingestion-strategy.md)).
+Uploading the identical file re-processes it (e.g. after changing chunk
+settings or the embedding model). `id`, `title` and `document_type` are kept.
+
+**Request:** `multipart/form-data` with `file`.
+
+**200:** the updated Document object.
+
+**Errors:** as for create, with 404 `document_not_found` instead of
+`candidate_not_found`, and 409 if the file is already stored as *another*
+document of the same candidate.
+
+### `DELETE /api/v1/admin/documents/{document_id}`
+
+Delete a document and all its chunks.
+
+**204:** no body. **Errors:** 401, 404 `document_not_found`.

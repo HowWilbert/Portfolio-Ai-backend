@@ -85,6 +85,27 @@ at https://dashboard.voyageai.com). For offline work set
 `EMBEDDING_PROVIDER=fake`. Details:
 [docs/05-ai-engine/RAG_ARCHITECTURE.md](docs/05-ai-engine/RAG_ARCHITECTURE.md).
 
+### Store documents for retrieval
+
+The `/extract` endpoint stores nothing. To **ingest** a document (extract,
+chunk, embed with Voyage and store in PostgreSQL), upload it for a candidate:
+
+```bash
+KEY=$(grep '^ADMIN_API_KEY=' .env | cut -d= -f2-)
+# 1. Find the candidate's id
+curl -s -H "X-Admin-API-Key: $KEY" http://127.0.0.1:8000/api/v1/admin/candidates
+# 2. Upload
+curl -X POST "http://127.0.0.1:8000/api/v1/admin/candidates/<candidate-id>/documents" \
+  -H "X-Admin-API-Key: $KEY" \
+  -F "file=@data/private/your-resume.pdf" -F "document_type=resume"
+```
+
+Then `GET /api/v1/admin/documents/{id}` shows the stored chunks, `PUT` with a
+new file replaces it (old chunks are swapped atomically), and `DELETE`
+removes it. Uploading the same file twice returns `409`. See the
+[API specification](docs/06-api/API_SPECIFICATION.md#candidates-and-stored-documents-admin)
+and [ADR-0007](docs/02-architecture/ADR/0007-document-reingestion-strategy.md).
+
 ## Run tests and checks
 
 ```bash
@@ -185,5 +206,6 @@ docker-compose.yml   # Local PostgreSQL + pgvector
 - Milestone 2 — PostgreSQL, pgvector, SQLAlchemy and Alembic: complete.
 - Milestone 3 — structured candidate profile: complete.
 - Milestone 4 — PDF and DOCX text extraction: complete.
-- Milestone 5 — chunking and embedding generation: in review.
+- Milestone 5 — chunking and embedding generation: complete.
+- Milestone 6 — storing chunks and embeddings in PostgreSQL: in review.
 The milestone roadmap is described in the product handoff documentation.

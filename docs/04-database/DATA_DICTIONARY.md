@@ -4,7 +4,7 @@ Describes every table and column in the Portfolio AI database, as implemented.
 Update this document in the same change as any migration that alters the schema.
 
 - **Database:** PostgreSQL 18 with pgvector 0.8.7 (see [ADR-0001](../02-architecture/ADR/0001-postgresql-with-pgvector.md))
-- **Current migration:** `0002` — candidate profile tables
+- **Current migration:** `0003` — documents and document chunks (embeddings)
 - **Conventions:** [ADR-0003](../02-architecture/ADR/0003-schema-conventions.md)
 
 ## Conventions
@@ -32,6 +32,8 @@ erDiagram
     candidates }o--o{ skills : "lists (candidate_skills)"
     projects }o--o{ skills : "uses (project_skills)"
     experiences }o--o{ skills : "uses (experience_skills)"
+    candidates ||--o{ documents : uploads
+    documents ||--o{ document_chunks : "split into"
 ```
 
 ## Tables
@@ -160,6 +162,64 @@ Managed by Alembic. Holds the current migration revision. Never edit by hand.
 |---|---|---|---|
 | `vector` (pgvector) | 0.8.7 | migration `0001` | `vector` type and similarity operators for embeddings (used from Milestone 5) |
 
+## Documents and retrieval chunks (migration `0003`)
+
+Ingested files and their retrievable passages with embeddings. Re-ingesting a
+document replaces its chunks in place, in one transaction
+([ADR-0007](../02-architecture/ADR/0007-document-reingestion-strategy.md)).
+Original files are not stored.
+
+### `documents`
+One ingested file. `candidate_id` → `candidates.id` **ON DELETE CASCADE** (indexed).
+
+| Column | Type | Required | Description |
+|---|---|---|---|
+| `title` | VARCHAR(300) | ✓ | Display name; defaults to the file name |
+| `file_name` | VARCHAR(255) | ✓ | Uploaded name, directory parts removed |
+| `file_type` | VARCHAR(32) | ✓ | `pdf`, `docx` |
+| `document_type` | VARCHAR(32) | ✓ | `resume`, `project_report`, `certificate`, `transcript`, `other` |
+| `size_bytes` | INTEGER | ✓ | > 0 |
+| `page_count` | INTEGER | | PDF only |
+| `character_count` | INTEGER | ✓ | Extracted characters, ≥ 0 |
+| `sha256` | VARCHAR(64) | ✓ | SHA-256 of the file's bytes; 64 lowercase hex characters |
+| `embedding_model` | VARCHAR(100) | ✓ | Model that produced this document's vectors, e.g. `voyage-4` |
+| `embedding_dimensions` | INTEGER | ✓ | Vector length used, e.g. 1024 |
+
+Constraints: `uq_documents_candidate_sha256` (the same file can be ingested
+once per candidate), `ck_documents_sha256_format`, `ck_documents_size_positive`,
+`ck_documents_character_count_non_negative`,
+`ck_documents_embedding_dimensions_positive`, `ck_documents_file_type`,
+`ck_documents_document_type`.
+
+### `document_chunks`
+One retrievable passage. `document_id` → `documents.id` **ON DELETE CASCADE**.
+
+| Column | Type | Required | Description |
+|---|---|---|---|
+| `chunk_index` | INTEGER | ✓ | Position in the document, from 0 |
+| `text` | TEXT | ✓ | Chunk text — the evidence shown to users |
+| `token_count` | INTEGER | ✓ | Tokens in `text` (> 0) |
+| `page_number` | INTEGER | | PDF page the chunk comes from |
+| `heading` | VARCHAR(300) | | DOCX section the chunk comes from |
+| `embedding` | **VECTOR(1024)** | ✓ | Embedding of the chunk (with its context header); 32-bit floats |
+
+Constraints and indexes:
+
+- `uq_document_chunks_document_index` — unique `(document_id, chunk_index)`.
+  Also serves lookups by `document_id` (leading column), so there is no
+  separate index on `document_id`.
+- `ix_document_chunks_embedding_hnsw` — **HNSW** index, `vector_cosine_ops`,
+  `m = 16`, `ef_construction = 64`. Approximate nearest-neighbour search for
+  `ORDER BY embedding <=> :query LIMIT k`. With few rows PostgreSQL may prefer
+  a sequential (exact) scan.
+- `ck_document_chunks_chunk_index_non_negative`, `ck_document_chunks_token_count_positive`.
+- pgvector itself rejects vectors that are not exactly 1,024 numbers long.
+
+The `1024` is fixed by this migration and ADR-0006. Ingestion refuses to run
+(`503 embedding_configuration_error`) if `EMBEDDING_DIMENSIONS` differs.
+
 ## Not yet modelled
 
-- **Documents and document chunks** (upload metadata, ingestion status, checksums, versions, embeddings) — designed in Milestones 4–6, including links from structured records to supporting documents.
+- **Links from structured records to supporting documents** (e.g. "this
+  project report supports this project"). To be designed with evidence
+  references in Milestones 8–9.

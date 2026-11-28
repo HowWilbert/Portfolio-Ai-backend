@@ -60,6 +60,17 @@ class AchievementCategory(StrEnum):
     OTHER = "other"
 
 
+class DocumentType(StrEnum):
+    """What an ingested document is. Lets answers cite "from the resume" and
+    lets retrieval filter by kind of document."""
+
+    RESUME = "resume"
+    PROJECT_REPORT = "project_report"
+    CERTIFICATE = "certificate"
+    TRANSCRIPT = "transcript"
+    OTHER = "other"
+
+
 def text_enum(enum_class: type[StrEnum], name: str) -> Enum:
     """SQLAlchemy column type: store a StrEnum as text guarded by a CHECK.
 
