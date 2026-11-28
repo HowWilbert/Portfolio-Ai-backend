@@ -228,5 +228,5 @@ docker-compose.yml   # Local PostgreSQL + pgvector
 - Milestone 4 — PDF and DOCX text extraction: complete.
 - Milestone 5 — chunking and embedding generation: complete.
 - Milestone 6 — storing chunks and embeddings in PostgreSQL: complete.
-- Milestone 7 — retrieval function: in review.
+- Milestone 7 — retrieval function: complete.
 The milestone roadmap is described in the product handoff documentation.

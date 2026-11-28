@@ -180,7 +180,7 @@ question ──► embed_query (input_type="query")
 |---|---|
 | Score | `similarity = 1 − cosine distance`; higher is more relevant |
 | top-K | `RETRIEVAL_TOP_K` (default 5, max 20) |
-| Threshold | `RETRIEVAL_MIN_SIMILARITY` — a noise floor, see below |
+| Threshold | `RETRIEVAL_MIN_SIMILARITY` = 0.25 — a noise floor, see below |
 | Filters | Candidate (always), current embedding model and dimensions (always; ADR-0006), document types (optional) |
 | Filtered HNSW search | `SET LOCAL hnsw.iterative_scan = strict_order`: the index keeps searching until enough rows pass the filters, in exact distance order. Without it, an approximate index search can return fewer than K rows once many candidates share the table. |
 | Empty result | Means "nothing relevant found" — the basis for acknowledging missing information |

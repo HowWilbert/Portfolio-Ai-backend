@@ -25,7 +25,7 @@ original discussion is forgotten.
 | [0005](0005-interim-admin-api-key.md) | Interim admin authentication with a shared API key | Accepted (interim) |
 | [0006](0006-embedding-model-voyage-4.md) | Voyage AI `voyage-4` (1,024 dimensions) as the embedding model | Accepted |
 | [0007](0007-document-reingestion-strategy.md) | Replace documents in place on re-ingestion; don't store original files | Accepted |
-| [0008](0008-retrieval-top-k-and-similarity-threshold.md) | Retrieval top-K and similarity threshold | Proposed |
+| [0008](0008-retrieval-top-k-and-similarity-threshold.md) | Retrieval top-K and similarity threshold | Accepted |
 
 ## Template
 

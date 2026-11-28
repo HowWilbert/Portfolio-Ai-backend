@@ -1,6 +1,6 @@
 # ADR-0008: Retrieval top-K and similarity threshold
 
-- **Status:** Proposed (threshold value awaiting approval)
+- **Status:** Accepted
 - **Date:** 2026-11-29
 
 ## Context
@@ -41,7 +41,7 @@ threshold can decide answerability on its own.
   retrieved chunks actually answer the question is the LLM's job in
   Milestone 8, under explicit instructions to say when the profile does not
   contain the information.
-- **Proposed `RETRIEVAL_MIN_SIMILARITY = 0.25`**: below the lowest relevant
+- **`RETRIEVAL_MIN_SIMILARITY = 0.25`**: below the lowest relevant
   score observed (0.317) with a margin for unseen questions, while still
   removing clearly unrelated matches (e.g. "Does the candidate speak
   Japanese?" scored 0.241).

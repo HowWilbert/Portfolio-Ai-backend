@@ -79,8 +79,9 @@ class Settings(BaseSettings):
     # How many chunks to return at most.
     retrieval_top_k: int = Field(default=5, ge=1, le=20)
     # Minimum cosine similarity (0-1) for a chunk to count as relevant.
-    # Model-specific: calibrated for voyage-4 by the retrieval evaluation.
-    retrieval_min_similarity: float = Field(default=0.30, ge=0.0, le=1.0)
+    # A noise floor, not an answerability test: calibrated for voyage-4 by the
+    # retrieval evaluation (ADR-0008). Model-specific; re-measure if it changes.
+    retrieval_min_similarity: float = Field(default=0.25, ge=0.0, le=1.0)
 
     @model_validator(mode="after")
     def _check_chunk_overlap(self) -> Self:
