@@ -50,7 +50,9 @@ Stack traces and internal details are never returned; they are logged server-sid
 | 422 | `invalid_document` | Corrupt or unreadable file |
 | 422 | `document_limit_exceeded` | Too many pages, or DOCX expands beyond the uncompressed limit |
 | 500 | `internal_error` | Unexpected server error |
+| 502 | `embedding_provider_error` | The embedding service failed or returned invalid data (after retries) |
 | 503 | `admin_api_disabled` | No `ADMIN_API_KEY` configured on the server |
+| 503 | `embedding_not_configured` | Embedding requested but the provider has no API key |
 
 ---
 
@@ -72,10 +74,12 @@ Liveness check: is the application process running? Does not check the database.
 
 ### `POST /api/v1/admin/documents/extract`
 
-Upload a PDF or DOCX and receive its extracted, normalised text. **Nothing is
-stored** — this previews how a document will be read before ingestion
-(storage arrives in Milestone 6). Processing details:
-[DOCUMENT_INGESTION.md](../03-backend/DOCUMENT_INGESTION.md).
+Upload a PDF or DOCX and receive its extracted, normalised text, optionally
+with its retrieval chunks and embeddings. **Nothing is stored** — this
+previews how a document will be read before ingestion (storage arrives in
+Milestone 6). Processing details:
+[DOCUMENT_INGESTION.md](../03-backend/DOCUMENT_INGESTION.md),
+[RAG_ARCHITECTURE.md](../05-ai-engine/RAG_ARCHITECTURE.md).
 
 **Auth:** `X-Admin-API-Key` header
 
@@ -88,6 +92,13 @@ stored** — this previews how a document will be read before ingestion
 The file type is determined from the file's contents (magic bytes), which must
 agree with the extension. The `Content-Type` header of the part is ignored.
 
+**Query parameters** (optional)
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `chunk` | boolean | `false` | Also return the retrieval chunks |
+| `embed` | boolean | `false` | Also embed each chunk (implies `chunk=true`). Calls the embedding provider. |
+
 **200 response**
 
 | Field | Type | Description |
@@ -99,6 +110,19 @@ agree with the extension. The `Content-Type` header of the part is ignored.
 | `character_count` | integer | Total characters across segments |
 | `segments` | array | Extracted text pieces, in document order (below) |
 | `warnings` | string[] | Non-fatal issues, e.g. a page with no extractable text |
+| `chunks` | array \| null | Retrieval chunks (below); null unless `chunk` or `embed` |
+| `embedding` | object \| null | `{provider, model, dimensions}`; null unless `embed` |
+
+Each chunk:
+
+| Field | Type | Description |
+|---|---|---|
+| `index` | integer | Position in the document (0-based) |
+| `text` | string | Chunk text (the evidence that will be stored) |
+| `token_count` | integer | Tokens in `text` (at most `CHUNK_MAX_TOKENS`) |
+| `page_number` | integer \| null | PDF page the chunk comes from |
+| `heading` | string \| null | DOCX section the chunk comes from |
+| `embedding_preview` | number[] \| null | First 8 values of the chunk's vector; null unless `embed` |
 
 Each segment:
 
@@ -118,12 +142,27 @@ Each segment:
   "segments": [
     { "page_number": 1, "heading": null, "text": "JORDAN SAMPLE\n..." }
   ],
-  "warnings": []
+  "warnings": [],
+  "chunks": [
+    {
+      "index": 0,
+      "text": "JORDAN SAMPLE\n...",
+      "token_count": 397,
+      "page_number": 1,
+      "heading": null,
+      "embedding_preview": [0.012, -0.034, 0.051, 0.007, -0.019, 0.044, 0.003, -0.027]
+    }
+  ],
+  "embedding": { "provider": "voyage", "model": "voyage-4", "dimensions": 1024 }
 }
 ```
 
+(Example with `embed=true`; values are illustrative.)
+
 **Errors:** 401, 413, 415, 422 (`validation_error`, `empty_document`,
-`encrypted_document`, `invalid_document`, `document_limit_exceeded`), 503.
+`encrypted_document`, `invalid_document`, `document_limit_exceeded`),
+502 (`embedding_provider_error`), 503 (`admin_api_disabled`,
+`embedding_not_configured`).
 
 **Example**
 

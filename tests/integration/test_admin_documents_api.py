@@ -214,3 +214,74 @@ def test_openapi_documents_admin_key_security(api: TestClient) -> None:
 
     assert "AdminApiKey" in schema["components"]["securitySchemes"]
     assert "422" in schema["paths"][URL]["post"]["responses"]
+
+
+# ---------- chunk / embed previews (Milestone 5) ----------
+def _long_pdf(make_pdf: Callable) -> bytes:
+    lines = [
+        f"Line {i}: built data pipelines and APIs for project {i}." for i in range(80)
+    ]
+    return make_pdf(["\n".join(lines[:40]), "\n".join(lines[40:])])
+
+
+def test_plain_extract_has_no_chunks(api: TestClient, make_pdf: Callable) -> None:
+    response = api.post(
+        URL, headers=AUTH, files={"file": ("cv.pdf", make_pdf(["Hi"]), PDF_TYPE)}
+    )
+
+    assert response.json()["chunks"] is None
+    assert response.json()["embedding"] is None
+
+
+def test_chunk_preview(make_client: Callable, make_pdf: Callable) -> None:
+    api = make_client(chunk_max_tokens=150, chunk_overlap_tokens=20)
+
+    response = api.post(
+        f"{URL}?chunk=true",
+        headers=AUTH,
+        files={"file": ("cv.pdf", _long_pdf(make_pdf), PDF_TYPE)},
+    )
+
+    assert response.status_code == 200
+    chunks = response.json()["chunks"]
+    assert len(chunks) > 2
+    assert {c["page_number"] for c in chunks} == {1, 2}
+    assert all(c["token_count"] <= 150 for c in chunks)
+    assert all(c["embedding_preview"] is None for c in chunks)
+    assert response.json()["embedding"] is None
+
+
+def test_embed_preview_with_fake_provider(
+    make_client: Callable, make_pdf: Callable
+) -> None:
+    api = make_client(embedding_provider="fake", embedding_dimensions=64)
+
+    response = api.post(
+        f"{URL}?embed=true",
+        headers=AUTH,
+        files={"file": ("cv.pdf", _long_pdf(make_pdf), PDF_TYPE)},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["embedding"] == {
+        "provider": "fake",
+        "model": "fake-hashing",
+        "dimensions": 64,
+    }
+    assert body["chunks"]  # embed implies chunk
+    assert all(len(c["embedding_preview"]) == 8 for c in body["chunks"])
+
+
+def test_embed_without_provider_key_is_a_clear_error(
+    make_client: Callable, make_pdf: Callable
+) -> None:
+    api = make_client(embedding_provider="voyage", voyage_api_key=None)
+
+    response = api.post(
+        f"{URL}?embed=true",
+        headers=AUTH,
+        files={"file": ("cv.pdf", make_pdf(["Hi"]), PDF_TYPE)},
+    )
+
+    _assert_error(response, 503, "embedding_not_configured")

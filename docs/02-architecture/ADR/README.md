@@ -23,6 +23,7 @@ original discussion is forgotten.
 | [0003](0003-schema-conventions.md) | Database schema conventions | Accepted |
 | [0004](0004-pypdfium2-for-pdf-extraction.md) | pypdfium2 instead of PyMuPDF for PDF text extraction | Accepted |
 | [0005](0005-interim-admin-api-key.md) | Interim admin authentication with a shared API key | Accepted (interim) |
+| [0006](0006-embedding-model-voyage-4.md) | Voyage AI `voyage-4` (1,024 dimensions) as the embedding model | Accepted |
 
 ## Template
 

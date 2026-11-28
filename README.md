@@ -73,6 +73,18 @@ Nothing is stored; the response shows the extracted text per page (PDF) or
 section (DOCX). How files are validated and processed:
 [docs/03-backend/DOCUMENT_INGESTION.md](docs/03-backend/DOCUMENT_INGESTION.md).
 
+Add query parameters to preview the RAG preparation steps:
+
+| URL suffix | Adds to the response |
+|---|---|
+| `?chunk=true` | The retrieval chunks (≤ 400 tokens, 60-token overlap) |
+| `?embed=true` | Chunks plus an embedding for each (first 8 values shown) |
+
+`embed=true` calls Voyage AI and needs `VOYAGE_API_KEY` in `.env` (create one
+at https://dashboard.voyageai.com). For offline work set
+`EMBEDDING_PROVIDER=fake`. Details:
+[docs/05-ai-engine/RAG_ARCHITECTURE.md](docs/05-ai-engine/RAG_ARCHITECTURE.md).
+
 ## Run tests and checks
 
 ```bash
@@ -155,8 +167,8 @@ src/portfolio_ai/
 ├── repositories/    # Database queries and persistence (never commit)
 ├── models/          # SQLAlchemy models: shape of database tables
 ├── db/              # Engine & sessions (session.py), model base (base.py), seed command
-├── ai/              # LLM, embeddings, retrieval and prompts
-├── ingestion/       # Upload validation, text normalisation; parsers/ for PDF and DOCX
+├── ai/              # embeddings/ (Voyage + fake providers); later LLM, retrieval, prompts
+├── ingestion/       # Validation, normalisation, tokens, chunking; parsers/ for PDF, DOCX
 └── utils/           # Small shared helpers
 tests/
 ├── unit/            # Tests for individual functions in isolation
@@ -172,5 +184,6 @@ docker-compose.yml   # Local PostgreSQL + pgvector
 - Milestone 1 — project structure and FastAPI initialisation: complete.
 - Milestone 2 — PostgreSQL, pgvector, SQLAlchemy and Alembic: complete.
 - Milestone 3 — structured candidate profile: complete.
-- Milestone 4 — PDF and DOCX text extraction: in review.
+- Milestone 4 — PDF and DOCX text extraction: complete.
+- Milestone 5 — chunking and embedding generation: in review.
 The milestone roadmap is described in the product handoff documentation.

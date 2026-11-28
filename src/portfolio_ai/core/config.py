@@ -5,8 +5,9 @@ development). Nothing else in the codebase should read os.environ directly.
 """
 
 from functools import lru_cache
+from typing import Literal, Self
 
-from pydantic import Field, PostgresDsn, SecretStr
+from pydantic import Field, PostgresDsn, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -56,6 +57,29 @@ class Settings(BaseSettings):
     @property
     def max_docx_uncompressed_bytes(self) -> int:
         return self.max_docx_uncompressed_mb * 1024 * 1024
+
+    # ---------- Chunking (see docs/05-ai-engine/RAG_ARCHITECTURE.md) ----------
+    chunk_max_tokens: int = Field(default=400, ge=50)
+    chunk_overlap_tokens: int = Field(default=60, ge=0)
+
+    # ---------- Embeddings (see ADR-0006) ----------
+    # "fake" = deterministic local vectors for tests and offline development.
+    embedding_provider: Literal["voyage", "fake"] = "voyage"
+    embedding_model: str = "voyage-4"
+    # Fixed by the model choice; also fixes the pgvector column size (Milestone 6).
+    embedding_dimensions: int = Field(default=1024, gt=0)
+    voyage_api_key: SecretStr | None = None
+    # Texts per API request. Voyage allows 1,000 texts / 320K tokens per request
+    # for voyage-4; 128 chunks of <= 400 tokens stays far below both.
+    embedding_batch_size: int = Field(default=128, gt=0, le=1000)
+    embedding_timeout_seconds: float = Field(default=30.0, gt=0)
+    embedding_max_retries: int = Field(default=4, ge=0)
+
+    @model_validator(mode="after")
+    def _check_chunk_overlap(self) -> Self:
+        if self.chunk_overlap_tokens >= self.chunk_max_tokens:
+            raise ValueError("CHUNK_OVERLAP_TOKENS must be less than CHUNK_MAX_TOKENS")
+        return self
 
 
 @lru_cache
