@@ -120,6 +120,24 @@ Results are ranked by similarity (1 = identical meaning); an empty list means
 nothing relevant was found. See
 [RAG_ARCHITECTURE.md § Retrieval](docs/05-ai-engine/RAG_ARCHITECTURE.md#retrieval-milestone-7).
 
+### Ask questions (grounded answers)
+
+Ask a question and get an answer built only from the candidate's profile and
+documents, with verified evidence:
+
+```bash
+curl -X POST "http://127.0.0.1:8000/api/v1/admin/candidates/<candidate-id>/ask" \
+  -H "X-Admin-API-Key: $KEY" -H "Content-Type: application/json" \
+  -d '{"question": "Has the candidate used FastAPI professionally?"}'
+```
+
+Needs `GROQ_API_KEY` in `.env` (LLM: Groq `openai/gpt-oss-120b`,
+[ADR-0009](docs/02-architecture/ADR/0009-llm-provider-groq-gpt-oss-120b.md))
+and `VOYAGE_API_KEY`. Recommended: enable Zero Data Retention in Groq's data
+controls. Groq's free tier allows roughly two questions per minute. See
+[RAG_ARCHITECTURE.md § Grounded answer generation](docs/05-ai-engine/RAG_ARCHITECTURE.md#grounded-answer-generation-milestone-8)
+and [PROMPT_DESIGN.md](docs/05-ai-engine/PROMPT_DESIGN.md).
+
 ## Run tests and checks
 
 ```bash
@@ -132,6 +150,8 @@ uv run ruff format .       # auto-format code
 uv run pytest -m live -s
 # ...on a Voyage account with low rate limits, pace the requests:
 LIVE_EVAL_MIN_INTERVAL_SECONDS=21 uv run pytest -m live -s
+# Only the answer safety checks (real Groq + Voyage, ~5 minutes paced):
+LIVE_EVAL_MIN_INTERVAL_SECONDS=21 uv run pytest -m live -s -k answer
 ```
 
 Integration tests need the database server running (`docker compose up -d`).
@@ -207,7 +227,7 @@ src/portfolio_ai/
 ├── repositories/    # Database queries and persistence (never commit)
 ├── models/          # SQLAlchemy models: shape of database tables
 ├── db/              # Engine & sessions (session.py), model base (base.py), seed command
-├── ai/              # embeddings/ (Voyage + fake), retrieval/; later llm/, prompts/
+├── ai/              # embeddings/, retrieval/, llm/ (Groq + fake), prompts/
 ├── ingestion/       # Validation, normalisation, tokens, chunking; parsers/ for PDF, DOCX
 └── utils/           # Small shared helpers
 tests/
@@ -229,4 +249,5 @@ docker-compose.yml   # Local PostgreSQL + pgvector
 - Milestone 5 — chunking and embedding generation: complete.
 - Milestone 6 — storing chunks and embeddings in PostgreSQL: complete.
 - Milestone 7 — retrieval function: complete.
+- Milestone 8 — LLM connected to retrieved context: in review.
 The milestone roadmap is described in the product handoff documentation.

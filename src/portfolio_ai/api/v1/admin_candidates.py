@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, File, Form, UploadFile, status
 from sqlalchemy.orm import Session
 
 from portfolio_ai.ai.embeddings import get_embedding_provider
+from portfolio_ai.ai.llm import get_llm_provider
 from portfolio_ai.ai.retrieval import retrieve_chunks
 from portfolio_ai.api.v1.uploads import read_upload
 from portfolio_ai.core.config import Settings, get_settings
@@ -14,9 +15,11 @@ from portfolio_ai.core.security import require_admin
 from portfolio_ai.db.session import get_db_session
 from portfolio_ai.models.enums import DocumentType
 from portfolio_ai.repositories import documents as repo
+from portfolio_ai.schemas.answering import AskRequest, AskResponse
 from portfolio_ai.schemas.documents import CandidateSummary, DocumentRead
 from portfolio_ai.schemas.errors import ErrorResponse
 from portfolio_ai.schemas.retrieval import SearchRequest, SearchResponse
+from portfolio_ai.services.answering import answer_question
 from portfolio_ai.services.document_ingestion import (
     CandidateNotFoundError,
     ingest_document,
@@ -138,3 +141,36 @@ def search_candidate_documents(
         document_types=request.document_types,
     )
     return SearchResponse.model_validate(result)
+
+
+@router.post(
+    "/{candidate_id}/ask",
+    response_model=AskResponse,
+    summary="Ask a question about a candidate; get a grounded, verified answer",
+    responses={
+        401: _error("Missing or invalid X-Admin-API-Key"),
+        404: _error("Candidate not found"),
+        422: _error("Invalid request"),
+        502: _error("Embedding or LLM provider failed"),
+        503: _error("Admin API disabled, provider not configured, or LLM rate-limited"),
+    },
+)
+def ask_about_candidate(
+    candidate_id: uuid.UUID,
+    request: AskRequest,
+    session: SessionDep,
+    settings: SettingsDep,
+) -> AskResponse:
+    """Answer a question using only the candidate's profile and documents.
+    Every evidence quote is verified against its source before it is returned;
+    answers without verifiable evidence are withheld (status "unverified").
+    The public chat endpoint (Milestone 9) will use the same service."""
+    result = answer_question(
+        session,
+        candidate_id=candidate_id,
+        question=request.question,
+        settings=settings,
+        embedding_provider=get_embedding_provider(settings),
+        llm_provider=get_llm_provider(settings),
+    )
+    return AskResponse.from_result(result)

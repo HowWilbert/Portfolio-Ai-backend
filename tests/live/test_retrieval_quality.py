@@ -17,19 +17,14 @@ Calls the Voyage API (~25 requests, a few thousand tokens). Skipped if no
 VOYAGE_API_KEY is configured.
 """
 
-import io
 import json
-import os
-import time
-from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-import docx
 import pytest
 from sqlalchemy.orm import Session
 
-from portfolio_ai.ai.embeddings import EmbeddingProvider, get_embedding_provider
+from portfolio_ai.ai.embeddings import get_embedding_provider
 from portfolio_ai.ai.retrieval import MAX_TOP_K, RetrievedChunk, retrieve_chunks
 from portfolio_ai.core.config import get_settings
 from portfolio_ai.models.enums import DocumentType
@@ -40,21 +35,6 @@ pytestmark = pytest.mark.live
 
 SAMPLE_DIR = Path(__file__).resolve().parents[2] / "data" / "sample"
 EVAL = json.loads((SAMPLE_DIR / "retrieval_eval.json").read_text(encoding="utf-8"))
-
-
-def markdown_to_docx(markdown: str) -> bytes:
-    """'# ' / '## ' lines become Word headings; other lines become paragraphs."""
-    document = docx.Document()
-    for line in markdown.splitlines():
-        if line.startswith("## "):
-            document.add_heading(line[3:], level=2)
-        elif line.startswith("# "):
-            document.add_heading(line[2:], level=1)
-        elif line.strip():
-            document.add_paragraph(line)
-    buffer = io.BytesIO()
-    document.save(buffer)
-    return buffer.getvalue()
 
 
 def is_relevant(chunk: RetrievedChunk, evidence: list[dict]) -> bool:
@@ -86,57 +66,14 @@ def best_threshold(relevant: list[float], negative: list[float]) -> tuple[float,
     return best
 
 
-class EvaluationProvider:
-    """Wraps the real provider to keep API usage small and polite.
-
-    - All questions are embedded up front in ONE request (``prepare_queries``);
-      ``embed_query`` then answers from that cache.
-    - Optionally waits ``min_interval`` seconds between API requests, for
-      accounts with low rate limits (set LIVE_EVAL_MIN_INTERVAL_SECONDS).
-    """
-
-    def __init__(self, inner: EmbeddingProvider, min_interval: float) -> None:
-        self.inner, self.min_interval = inner, min_interval
-        self.name, self.model, self.dimensions = (
-            inner.name,
-            inner.model,
-            inner.dimensions,
-        )
-        self._cache: dict[str, list[float]] = {}
-        self._last_call = 0.0
-
-    def _pace(self) -> None:
-        wait = self._last_call + self.min_interval - time.monotonic()
-        if self._last_call and wait > 0:
-            time.sleep(wait)
-        self._last_call = time.monotonic()
-
-    def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
-        self._pace()
-        return self.inner.embed_documents(texts)
-
-    def embed_queries(self, texts: Sequence[str]) -> list[list[float]]:
-        self._pace()
-        return self.inner.embed_queries(texts)
-
-    def prepare_queries(self, questions: list[str]) -> None:
-        self._cache.update(zip(questions, self.embed_queries(questions), strict=True))
-
-    def embed_query(self, text: str) -> list[float]:
-        return (
-            self._cache[text] if text in self._cache else self.embed_queries([text])[0]
-        )
-
-
 @pytest.fixture
-def live_setup(db_session: Session, sample_profile):
+def live_setup(
+    db_session: Session, sample_profile, evaluation_embeddings, docx_from_markdown
+):
     settings = get_settings()  # real .env values, pointed at the test database
     if settings.embedding_provider != "voyage" or settings.voyage_api_key is None:
         pytest.skip("VOYAGE_API_KEY not configured")
-    provider = EvaluationProvider(
-        get_embedding_provider(settings),
-        min_interval=float(os.environ.get("LIVE_EVAL_MIN_INTERVAL_SECONDS", "0")),
-    )
+    provider = evaluation_embeddings(get_embedding_provider(settings))
 
     candidate = create_candidate_profile(db_session, sample_profile)
     db_session.commit()
@@ -145,7 +82,7 @@ def live_setup(db_session: Session, sample_profile):
         ingest_document(
             db_session,
             candidate_id=candidate.id,
-            content=markdown_to_docx(markdown),
+            content=docx_from_markdown(markdown),
             file_name=item["file"].replace(".md", ".docx"),
             document_type=DocumentType(item["document_type"]),
             title=item["file"],

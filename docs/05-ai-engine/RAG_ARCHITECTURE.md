@@ -11,8 +11,8 @@ next steps.
 | Chunking | Implemented | 5 |
 | Embedding generation | Implemented | 5 |
 | Storing chunks and vectors (pgvector) | Implemented | 6 |
-| **Retrieval (similarity search)** | **Implemented** | **7** |
-| Grounded answer generation (LLM) | Planned | 8 |
+| Retrieval (similarity search) | Implemented | 7 |
+| **Grounded answer generation (LLM)** | **Implemented** | **8** |
 
 ## Pipeline so far
 
@@ -218,10 +218,57 @@ is not embedded; Milestone 8 should give it to the LLM directly.
 **Admin search endpoint:** `POST /api/v1/admin/candidates/{id}/search` — see
 [API_SPECIFICATION.md](../06-api/API_SPECIFICATION.md).
 
-## Next (Milestone 8)
+## Grounded answer generation (Milestone 8)
 
-- Connect an LLM: question + structured profile + retrieved chunks → grounded
-  answer with evidence references; explicit handling of "not in the profile".
+Code: `services/answering.py` (orchestration and verification),
+`ai/prompts/grounded_answer.py` (prompt, context rendering, output schema),
+`ai/llm/` (provider interface, Groq provider, fake provider).
+Model: Groq `openai/gpt-oss-120b` ([ADR-0009](../02-architecture/ADR/0009-llm-provider-groq-gpt-oss-120b.md)).
+Prompt details: [PROMPT_DESIGN.md](PROMPT_DESIGN.md).
+
+```
+question
+  ├─► retrieve_chunks (top 5, threshold 0.25)      → D1..D5
+  ├─► structured profile from the database          → P1..Pn (context-labelled facts)
+  ▼     (read transaction ends here: no DB connection held during the LLM call)
+LLM (strict JSON): {status, answer, evidence[{source_id, quote}]}
+  ▼
+verify_draft: unknown ids removed · quotes must appear in the cited source
+              · answer with no verified evidence → withheld ("unverified")
+  ▼
+AnswerResult: status, answer, verified evidence with document/page or profile
+              record, rejected count, model, prompt version, token usage
+```
+
+| Status | Meaning |
+|---|---|
+| `answered` / `partially_answered` | Supported by at least one verified quote |
+| `not_found` | The profile doesn't contain the information (never "the candidate lacks it") |
+| `unverified` | The model claimed an answer but no evidence survived verification; the answer is withheld and a fixed safe message is returned |
+
+**Why the structured profile is given directly:** for one candidate it is
+small (~1.6K tokens for the real profile), and structured facts (CPI, dates,
+experience types) score poorly in document retrieval (ADR-0008). Giving it
+directly keeps those answers reliable and lets every fact carry its context
+label (personal / internship / professional).
+
+**Prompt injection:** source text and the question are wrapped in tags and
+HTML-escaped; the instructions (system message) say tagged content is data;
+verification blocks unsupported claims. Live checks include a planted
+injection document.
+
+**Cost and limits (measured):** ~3.5K input and ~150–200 output tokens per
+question; with Groq's listed 8K tokens/minute, about two questions per minute.
+Each question also makes one Voyage embedding request.
+
+**Live checks** (opt-in): `uv run pytest -m live -s -k answer` — six safety
+cases on the fictional sample data (injection, personal-vs-professional,
+structured fact, invented durations, evidence context, off-topic).
+
+## Next (Milestone 9)
+
+- Public `POST /api/v1/chat` exposing the same answer service, with a
+  documented request/response contract.
 
 ## Known limitations
 

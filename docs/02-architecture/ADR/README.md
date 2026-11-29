@@ -26,6 +26,7 @@ original discussion is forgotten.
 | [0006](0006-embedding-model-voyage-4.md) | Voyage AI `voyage-4` (1,024 dimensions) as the embedding model | Accepted |
 | [0007](0007-document-reingestion-strategy.md) | Replace documents in place on re-ingestion; don't store original files | Accepted |
 | [0008](0008-retrieval-top-k-and-similarity-threshold.md) | Retrieval top-K and similarity threshold | Accepted |
+| [0009](0009-llm-provider-groq-gpt-oss-120b.md) | Groq `openai/gpt-oss-120b` for grounded answer generation | Accepted |
 
 ## Template
 

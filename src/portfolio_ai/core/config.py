@@ -83,6 +83,21 @@ class Settings(BaseSettings):
     # retrieval evaluation (ADR-0008). Model-specific; re-measure if it changes.
     retrieval_min_similarity: float = Field(default=0.25, ge=0.0, le=1.0)
 
+    # ---------- LLM answer generation (see ADR-0009) ----------
+    # "fake" = scripted answers for tests and offline development.
+    llm_provider: Literal["groq", "fake"] = "groq"
+    llm_model: str = "openai/gpt-oss-120b"
+    groq_api_key: SecretStr | None = None
+    # gpt-oss reasoning depth: more reasoning = slower and more tokens.
+    llm_reasoning_effort: Literal["low", "medium", "high"] = "low"
+    # Groq recommends 0.5-0.7 for gpt-oss; the low end favours consistency.
+    llm_temperature: float = Field(default=0.5, ge=0.0, le=2.0)
+    # Reasoning and the JSON answer share this budget (Groq's default of 1024
+    # can be too low for reasoning models).
+    llm_max_output_tokens: int = Field(default=2048, ge=256, le=8192)
+    llm_timeout_seconds: float = Field(default=60.0, gt=0)
+    llm_max_retries: int = Field(default=2, ge=0)
+
     @model_validator(mode="after")
     def _check_chunk_overlap(self) -> Self:
         if self.chunk_overlap_tokens >= self.chunk_max_tokens:

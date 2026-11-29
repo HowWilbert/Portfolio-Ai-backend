@@ -54,9 +54,12 @@ Stack traces and internal details are never returned; they are logged server-sid
 | 422 | `document_limit_exceeded` | Too many pages, or DOCX expands beyond the uncompressed limit |
 | 500 | `internal_error` | Unexpected server error |
 | 502 | `embedding_provider_error` | The embedding service failed or returned invalid data (after retries) |
+| 502 | `llm_provider_error` | The LLM service failed, timed out, cut off its answer or returned invalid output |
 | 503 | `admin_api_disabled` | No `ADMIN_API_KEY` configured on the server |
 | 503 | `embedding_not_configured` | Embedding requested but the provider has no API key |
 | 503 | `embedding_configuration_error` | `EMBEDDING_DIMENSIONS` doesn't match the database's vector column |
+| 503 | `llm_not_configured` | Answer generation requested but the LLM provider has no API key |
+| 503 | `llm_rate_limited` | The LLM provider is rate-limiting requests; retry in about a minute |
 
 ---
 
@@ -314,3 +317,74 @@ curl -X POST "http://127.0.0.1:8000/api/v1/admin/candidates/$CANDIDATE_ID/search
 **Errors:** 401, 404 `candidate_not_found`, 422 `validation_error`,
 502 `embedding_provider_error`, 503 (`admin_api_disabled`,
 `embedding_not_configured`).
+
+### `POST /api/v1/admin/candidates/{candidate_id}/ask`
+
+Ask a question about a candidate and get a grounded answer. The answer uses
+only the candidate's structured profile and retrieved document passages, and
+every evidence quote is verified against its source before it is returned.
+Answers without verifiable evidence are withheld. Details:
+[RAG_ARCHITECTURE.md § Grounded answer generation](../05-ai-engine/RAG_ARCHITECTURE.md#grounded-answer-generation-milestone-8),
+[PROMPT_DESIGN.md](../05-ai-engine/PROMPT_DESIGN.md).
+The public chat endpoint (Milestone 9) will use the same service.
+
+**Request:** `application/json` — `{"question": "..."}` (1–1000 characters;
+unknown fields rejected).
+
+**200 response**
+
+| Field | Type | Description |
+|---|---|---|
+| `question` | string | The (trimmed) question |
+| `status` | `"answered"` \| `"partially_answered"` \| `"not_found"` \| `"unverified"` | See below |
+| `answer` | string | Recruiter-facing answer |
+| `evidence` | array | Verified evidence items (below) |
+| `rejected_evidence_count` | integer | Evidence items removed because they failed verification |
+| `retrieved_chunk_count` | integer | Document passages given to the model |
+| `model` | string | LLM that produced the answer |
+| `prompt_version` | string | e.g. `grounded-answer-v2` |
+
+| `status` | Meaning |
+|---|---|
+| `answered` | Fully answered, supported by verified evidence |
+| `partially_answered` | Part answered, or only related evidence exists; the answer says what is missing |
+| `not_found` | The profile doesn't contain the information (or the question is off-topic) |
+| `unverified` | The model's answer couldn't be supported by any verified quote and was withheld |
+
+Each evidence item:
+
+| Field | Type | Description |
+|---|---|---|
+| `source_id` | string | `P<n>` (profile fact) or `D<n>` (document passage) |
+| `quote` | string | Exact text from the source (verified) |
+| `kind` | `"profile"` \| `"document"` | |
+| `label` | string | e.g. `Project (Personal project): Network Security` or `Resume, page 1` |
+| `record_type`, `record_id` | string, UUID \| null | Profile record (profile evidence) |
+| `document_id`, `document_title`, `page_number`, `heading` | \| null | Document location (document evidence) |
+
+```json
+{
+  "question": "Has the candidate used FastAPI professionally?",
+  "status": "partially_answered",
+  "answer": "FastAPI appears only in a personal project; the profile shows no professional use of FastAPI.",
+  "evidence": [
+    {
+      "source_id": "P5",
+      "quote": "Phishing detection system ... serving predictions via FastAPI ...",
+      "kind": "profile",
+      "label": "Project (Personal project): Network Security",
+      "record_type": "project", "record_id": "<uuid>",
+      "document_id": null, "document_title": null, "page_number": null, "heading": null
+    }
+  ],
+  "rejected_evidence_count": 0,
+  "retrieved_chunk_count": 3,
+  "model": "openai/gpt-oss-120b",
+  "prompt_version": "grounded-answer-v2"
+}
+```
+
+**Errors:** 401, 404 `candidate_not_found`, 422 `validation_error`,
+502 (`embedding_provider_error`, `llm_provider_error`), 503
+(`admin_api_disabled`, `embedding_not_configured`, `llm_not_configured`,
+`llm_rate_limited`).

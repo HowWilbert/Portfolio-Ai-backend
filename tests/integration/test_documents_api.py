@@ -259,3 +259,81 @@ def test_search_invalid_requests(api: TestClient, searchable, body: dict) -> Non
     response = _search(api, searchable.id, **body)
 
     assert (response.status_code, _error_code(response)) == (422, "validation_error")
+
+
+# ---------- grounded answers (Milestone 8) ----------
+def _ask(api: TestClient, candidate_id, question: str) -> object:
+    return api.post(
+        f"/api/v1/admin/candidates/{candidate_id}/ask",
+        headers=AUTH,
+        json={"question": question},
+    )
+
+
+def test_ask_returns_verified_answer(
+    make_api: Callable, searchable, monkeypatch
+) -> None:
+    from portfolio_ai.ai.llm import FakeLLMProvider
+    from portfolio_ai.api.v1 import admin_candidates
+
+    def responder(system, user):
+        return {
+            "status": "partially_answered",
+            "answer": "FastAPI appears only in a personal project.",
+            "evidence": [{"source_id": "D1", "quote": "phishing detection API"}],
+        }
+
+    monkeypatch.setattr(
+        admin_candidates, "get_llm_provider", lambda s: FakeLLMProvider(responder)
+    )
+    api = make_api(llm_provider="fake", retrieval_min_similarity=0.0)
+
+    response = _ask(api, searchable.id, "phishing detection API?")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "partially_answered"
+    assert body["prompt_version"].startswith("grounded-answer-")
+    evidence = body["evidence"][0]
+    assert evidence["kind"] == "document"
+    assert evidence["document_title"] == "resume.pdf"
+    assert evidence["page_number"] == 1
+    assert body["rejected_evidence_count"] == 0
+
+
+def test_ask_unknown_candidate(make_api: Callable) -> None:
+    api = make_api(llm_provider="fake")
+
+    response = _ask(api, uuid.uuid4(), "Anything?")
+
+    assert (response.status_code, _error_code(response)) == (404, "candidate_not_found")
+
+
+def test_ask_empty_question(make_api: Callable, candidate: Candidate) -> None:
+    response = _ask(make_api(llm_provider="fake"), candidate.id, "   ")
+
+    assert (response.status_code, _error_code(response)) == (422, "validation_error")
+
+
+def test_ask_without_llm_key(make_api: Callable, searchable) -> None:
+    api = make_api(llm_provider="groq", groq_api_key=None)
+
+    response = _ask(api, searchable.id, "Anything?")
+
+    assert (response.status_code, _error_code(response)) == (503, "llm_not_configured")
+
+
+def test_ask_rate_limited(make_api: Callable, searchable, monkeypatch) -> None:
+    from portfolio_ai.ai.llm import FakeLLMProvider, LLMRateLimitedError
+    from portfolio_ai.api.v1 import admin_candidates
+
+    def responder(system, user):
+        raise LLMRateLimitedError()
+
+    monkeypatch.setattr(
+        admin_candidates, "get_llm_provider", lambda s: FakeLLMProvider(responder)
+    )
+
+    response = _ask(make_api(llm_provider="fake"), searchable.id, "Anything?")
+
+    assert (response.status_code, _error_code(response)) == (503, "llm_rate_limited")
