@@ -21,7 +21,7 @@ import logging
 import re
 import unicodedata
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Literal
 
@@ -39,7 +39,7 @@ from portfolio_ai.ai.prompts.grounded_answer import (
     document_sources,
     profile_sources,
 )
-from portfolio_ai.ai.retrieval import retrieve_chunks
+from portfolio_ai.ai.retrieval import RetrievedChunk, retrieve_chunks
 from portfolio_ai.core.config import Settings
 from portfolio_ai.repositories.candidate_profile import get_candidate_profile
 from portfolio_ai.services.document_ingestion import CandidateNotFoundError
@@ -77,6 +77,9 @@ class AnswerResult:
     prompt_version: str
     input_tokens: int | None = None
     output_tokens: int | None = None
+    # The passages given to the LLM. Internal only (evaluation and debugging):
+    # neither the public chat nor the admin /ask response exposes them.
+    retrieved_chunks: list[RetrievedChunk] = field(default_factory=list)
 
 
 def _normalize(text: str) -> str:
@@ -214,4 +217,5 @@ def answer_question(
         prompt_version=PROMPT_VERSION,
         input_tokens=result.input_tokens,
         output_tokens=result.output_tokens,
+        retrieved_chunks=list(retrieval.chunks),
     )

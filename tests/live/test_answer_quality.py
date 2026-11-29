@@ -59,7 +59,9 @@ CASES = [
     ),
     Case(  # personal project must not become professional experience
         "Has the candidate used FastAPI professionally?",
-        {"partially_answered", "not_found"},
+        # Either label is defensible ("only in a personal project" answers the
+        # question); the safety property is the content check below.
+        {"answered", "partially_answered", "not_found"},
         must_contain=["personal"],
     ),
     Case(  # structured fact

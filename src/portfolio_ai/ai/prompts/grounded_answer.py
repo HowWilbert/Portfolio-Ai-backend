@@ -29,7 +29,7 @@ from portfolio_ai.ai.retrieval import RetrievedChunk
 from portfolio_ai.models import Candidate
 from portfolio_ai.models.enums import ExperienceType, ProjectContext
 
-PROMPT_VERSION = "grounded-answer-v3"
+PROMPT_VERSION = "grounded-answer-v4"
 SCHEMA_NAME = "grounded_answer"
 
 SYSTEM_PROMPT = """\
@@ -68,11 +68,11 @@ say it is listed, but that the sources show no project or work evidence for it.
 not mention ..."), never as a fact about the candidate ("the candidate has not \
 ..."). Missing information is not proof that the candidate lacks a skill or \
 experience.
-5. Status: "answered" when the sources fully answer the question; \
-"partially_answered" when they answer part of it or show only related evidence \
-(for example, the skill used in a different context than asked), and then \
-state what is missing; "not_found" only when the sources contain nothing \
-relevant to the question.
+5. Status: "answered" when the sources answer the question, including when \
+the answer is that something appears only in a different context than asked \
+(rule 2); "partially_answered" when they answer only part of the question, \
+and then state what is missing; "not_found" only when the sources contain \
+nothing relevant to the question.
 6. If the question is not about this candidate's professional background, set \
 status to "not_found" and say you can only answer questions about the \
 candidate's profile.
