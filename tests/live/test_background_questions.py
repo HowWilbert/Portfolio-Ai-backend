@@ -19,7 +19,7 @@ profile and documents (data/sample/). Each answer is graded per criterion
 Clarity is judged by a person from the results file (see
 docs/08-testing/EVALUATION_REPORT.md). Criteria that don't apply are null.
 
-Cost: ~25 Groq requests (~90K tokens, ~45% of Groq's free daily allowance)
+Cost: ~25 Groq requests (~65K tokens, ~33% of Groq's free daily allowance)
 and 5 Voyage requests; ~16 minutes with free-tier pacing.
 """
 
@@ -202,7 +202,9 @@ def test_background_questions(
 
 
 def _write_results(records, summary, model, embedding_model, stopped_early) -> None:
-    """Write (or overwrite) the results file, so progress survives a crash."""
+    """Write the results file. Called once at the end, including after a clean
+    stop on a rate limit; a crash mid-run loses the results (known issue,
+    docs/08-testing/EVALUATION_REPORT.md section 6)."""
     path = os.environ.get("EVAL_RESULTS_PATH")
     if not path:
         return

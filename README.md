@@ -269,5 +269,11 @@ docker-compose.yml   # Local PostgreSQL + pgvector
 - Milestone 6 — storing chunks and embeddings in PostgreSQL: complete.
 - Milestone 7 — retrieval function: complete.
 - Milestone 8 — LLM connected to retrieved context: complete.
-- Milestone 9 — public chat API: in review.
-The milestone roadmap is described in the product handoff documentation.
+- Milestone 9 — public chat API: complete.
+- Milestone 10 — evaluation of 25 professional-background questions:
+  complete (23/25 passed, 0 unsupported claims; see
+  [EVALUATION_REPORT.md](docs/08-testing/EVALUATION_REPORT.md)).
+
+The milestone roadmap is described in the product handoff documentation. The
+recruiter web app is a separate repository, `portfolio-ai-frontend`; see
+[docs/07-frontend](docs/07-frontend/README.md) for the integration contract.

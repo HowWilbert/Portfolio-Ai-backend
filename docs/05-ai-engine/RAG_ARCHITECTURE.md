@@ -280,16 +280,23 @@ The public response carries `answer`, `status` and verified `sources`
 Access, limits and CORS: [ADR-0010](../02-architecture/ADR/0010-public-chat-access-and-rate-limiting.md).
 Measured end-to-end latency on the real profile: ~1.6 s per question.
 
-## Next (Milestone 10)
+## Evaluation (Milestone 10)
 
-- Evaluate 20+ professional-background questions (education, skills,
-  projects, experience, leadership, missing information) for correctness,
-  retrieval relevance, unsupported claims, source quality and clarity.
+25 professional-background questions were evaluated with real models on the
+fictional sample profile: **23/25 passed**, with **0 unsupported claims**, 5/5
+relevant retrieval and 4/4 missing-information acknowledgements. Chunk size
+and threshold needed no change. Two findings are deferred as known issues:
+Unicode dashes (such as U+2011) break citation matching, and project answers
+can leave out team context. See
+[EVALUATION_REPORT.md](../08-testing/EVALUATION_REPORT.md).
 
 ## Known limitations
 
-- Chunk size and overlap are reasonable defaults, not yet tuned; Milestone 10's
-  evaluation will show whether to change them.
+- Chunk size and overlap are defaults that Milestone 10's evaluation found
+  adequate (5/5 relevant retrieval); they are not systematically tuned.
+- Citation verification normalises Unicode with NFKC, which doesn't map
+  non-breaking hyphens (U+2011) to `-`, so a correct quote can be rejected
+  ([EVALUATION_REPORT.md § 5.1](../08-testing/EVALUATION_REPORT.md)).
 - PDF line wraps are preserved as line breaks, so a "line" piece can be a
   fragment of a sentence.
 - Sentence splitting uses punctuation (`.`, `!`, `?`), so abbreviations like

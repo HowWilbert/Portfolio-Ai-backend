@@ -46,7 +46,7 @@ uv run alembic check                                    # models match migration
 ```
 
 **Live test costs:** Groq's free tier allows ~200K tokens/day and ~8K
-tokens/minute; one 25-question evaluation uses ~90–100K tokens. Run full live
+tokens/minute; one 25-question evaluation uses ~65K tokens. Run full live
 suites at most once or twice per day.
 
 ## Coverage by area
