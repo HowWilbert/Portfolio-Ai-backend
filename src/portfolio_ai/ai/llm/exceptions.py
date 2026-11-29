@@ -22,6 +22,10 @@ class LLMRateLimitedError(AppError):
         "The answer service is busy right now. Please try again in a minute."
     )
 
+    def __init__(self, message: str | None = None) -> None:
+        # Provider limits are per minute: tell clients when to retry.
+        super().__init__(message, headers={"Retry-After": "60"})
+
 
 class LLMProviderError(AppError):
     """The LLM provider failed or returned unusable output (502: a service we

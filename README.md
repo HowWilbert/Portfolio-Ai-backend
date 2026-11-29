@@ -120,6 +120,25 @@ Results are ranked by similarity (1 = identical meaning); an empty list means
 nothing relevant was found. See
 [RAG_ARCHITECTURE.md § Retrieval](docs/05-ai-engine/RAG_ARCHITECTURE.md#retrieval-milestone-7).
 
+### Public chat
+
+The recruiter-facing endpoint (no admin key). Set `PUBLIC_CANDIDATE_ID` in
+`.env` to the candidate's id first:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/chat \
+  -H "Content-Type: application/json" \
+  -d '{"message": "Has the candidate worked with healthcare data?"}'
+```
+
+Returns `answer`, `status` and verified `sources`. Rate-limited per visitor
+and overall (defaults: 5/min and 50/day per IP, 2/min overall to match Groq's
+free tier) — `429` with `Retry-After` when exceeded. For a browser frontend,
+set `CORS_ALLOWED_ORIGINS`. Contract:
+[API specification](docs/06-api/API_SPECIFICATION.md#post-apiv1chat);
+decisions: [ADR-0010](docs/02-architecture/ADR/0010-public-chat-access-and-rate-limiting.md);
+production notes: [DEPLOYMENT_NOTES.md](docs/09-deployment/DEPLOYMENT_NOTES.md).
+
 ### Ask questions (grounded answers)
 
 Ask a question and get an answer built only from the candidate's profile and
@@ -221,7 +240,7 @@ src/portfolio_ai/
 ├── main.py          # Entry point: creates the FastAPI app, registers routers
 ├── api/             # HTTP routes (thin: validate input, call services, return output)
 │   └── v1/          # Versioned product API (e.g. /api/v1/chat)
-├── core/            # Config, errors & handlers, admin auth, body-size middleware
+├── core/            # Config, errors, admin auth, middleware, rate limiting, logging
 ├── schemas/         # Pydantic models: shape of API requests and responses
 ├── services/        # Business logic and orchestration
 ├── repositories/    # Database queries and persistence (never commit)
@@ -249,5 +268,6 @@ docker-compose.yml   # Local PostgreSQL + pgvector
 - Milestone 5 — chunking and embedding generation: complete.
 - Milestone 6 — storing chunks and embeddings in PostgreSQL: complete.
 - Milestone 7 — retrieval function: complete.
-- Milestone 8 — LLM connected to retrieved context: in review.
+- Milestone 8 — LLM connected to retrieved context: complete.
+- Milestone 9 — public chat API: in review.
 The milestone roadmap is described in the product handoff documentation.

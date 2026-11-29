@@ -44,7 +44,9 @@ def _status_code_name(status_code: int) -> str:
 
 async def _handle_app_error(request: Request, exc: AppError) -> JSONResponse:
     return JSONResponse(
-        status_code=exc.status_code, content=error_body(exc.code, exc.message)
+        status_code=exc.status_code,
+        content=error_body(exc.code, exc.message),
+        headers=exc.headers,
     )
 
 

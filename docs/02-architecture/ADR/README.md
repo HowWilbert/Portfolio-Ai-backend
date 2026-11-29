@@ -27,6 +27,7 @@ original discussion is forgotten.
 | [0007](0007-document-reingestion-strategy.md) | Replace documents in place on re-ingestion; don't store original files | Accepted |
 | [0008](0008-retrieval-top-k-and-similarity-threshold.md) | Retrieval top-K and similarity threshold | Accepted |
 | [0009](0009-llm-provider-groq-gpt-oss-120b.md) | Groq `openai/gpt-oss-120b` for grounded answer generation | Accepted |
+| [0010](0010-public-chat-access-and-rate-limiting.md) | Public chat access, candidate selection and rate limiting | Accepted |
 
 ## Template
 

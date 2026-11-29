@@ -4,10 +4,12 @@ Values are read from environment variables (and a local .env file in
 development). Nothing else in the codebase should read os.environ directly.
 """
 
+import uuid
 from functools import lru_cache
 from typing import Literal, Self
+from urllib.parse import urlsplit
 
-from pydantic import Field, PostgresDsn, SecretStr, model_validator
+from pydantic import Field, PostgresDsn, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -28,6 +30,8 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     environment: str = "development"
     debug: bool = False
+    # Level for the application's own logs (core/logging.py).
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
     # ---------- Database ----------
     # Required, with no default: the app refuses to start without it, rather
@@ -97,6 +101,46 @@ class Settings(BaseSettings):
     llm_max_output_tokens: int = Field(default=2048, ge=256, le=8192)
     llm_timeout_seconds: float = Field(default=60.0, gt=0)
     llm_max_retries: int = Field(default=2, ge=0)
+
+    # ---------- Public chat (see ADR-0010) ----------
+    # The candidate the public chat answers about (MVP: one candidate).
+    # Unset = the public chat returns 503 chat_unavailable (fails closed).
+    public_candidate_id: uuid.UUID | None = None
+    # In-memory rate limits (per server process). Per visitor = per client IP.
+    chat_rate_limit_per_minute: int = Field(default=5, ge=1)
+    chat_rate_limit_per_day: int = Field(default=50, ge=1)
+    # Across all visitors. Default matches Groq's free tier (~2 questions/min);
+    # raise it if the Groq plan is upgraded.
+    chat_global_rate_limit_per_minute: int = Field(default=2, ge=1)
+
+    # ---------- CORS ----------
+    # Comma-separated browser origins allowed to call the API, e.g.
+    # "https://portfolio-ai.vercel.app,http://localhost:3000". Empty = none.
+    cors_allowed_origins: str = ""
+
+    @field_validator("cors_allowed_origins")
+    @classmethod
+    def _check_origins(cls, value: str) -> str:
+        for origin in (o.strip() for o in value.split(",") if o.strip()):
+            parts = urlsplit(origin)
+            if (
+                parts.scheme not in ("http", "https")
+                or not parts.netloc
+                or (parts.path not in ("", "/"))
+            ):
+                raise ValueError(
+                    f"Invalid CORS origin {origin!r}: use scheme://host[:port], "
+                    "e.g. https://example.com"
+                )
+        return value
+
+    @property
+    def cors_origins(self) -> list[str]:
+        return [
+            o.strip().rstrip("/")
+            for o in self.cors_allowed_origins.split(",")
+            if o.strip()
+        ]
 
     @model_validator(mode="after")
     def _check_chunk_overlap(self) -> Self:

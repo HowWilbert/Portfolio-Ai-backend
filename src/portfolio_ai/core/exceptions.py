@@ -21,8 +21,12 @@ class AppError(Exception):
     code: str = "internal_error"
     default_message: str = "An unexpected error occurred."
 
-    def __init__(self, message: str | None = None) -> None:
+    def __init__(
+        self, message: str | None = None, *, headers: dict[str, str] | None = None
+    ) -> None:
         self.message = message or self.default_message
+        # Extra HTTP response headers, e.g. Retry-After for rate limiting.
+        self.headers = headers
         super().__init__(self.message)
 
 

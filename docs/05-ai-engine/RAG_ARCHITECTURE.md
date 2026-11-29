@@ -265,10 +265,26 @@ Each question also makes one Voyage embedding request.
 cases on the fictional sample data (injection, personal-vs-professional,
 structured fact, invented durations, evidence context, off-topic).
 
-## Next (Milestone 9)
+## Public chat (Milestone 9)
 
-- Public `POST /api/v1/chat` exposing the same answer service, with a
-  documented request/response contract.
+`POST /api/v1/chat` exposes the answer service to recruiters:
+
+```
+router (api/v1/chat.py)      validate · rate-limit (per IP + global) · map to public schema
+  └─► services/chat.py       resolve PUBLIC_CANDIDATE_ID · log request facts
+        └─► services/answering.py   retrieval → LLM → verification (above)
+```
+
+The public response carries `answer`, `status` and verified `sources`
+(type, title, location, quote) — no internal ids, model or prompt version.
+Access, limits and CORS: [ADR-0010](../02-architecture/ADR/0010-public-chat-access-and-rate-limiting.md).
+Measured end-to-end latency on the real profile: ~1.6 s per question.
+
+## Next (Milestone 10)
+
+- Evaluate 20+ professional-background questions (education, skills,
+  projects, experience, leadership, missing information) for correctness,
+  retrieval relevance, unsupported claims, source quality and clarity.
 
 ## Known limitations
 
